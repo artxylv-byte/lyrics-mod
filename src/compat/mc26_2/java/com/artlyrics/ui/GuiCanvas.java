@@ -78,6 +78,26 @@ public final class GuiCanvas implements Canvas {
 	}
 
 	@Override
+	public boolean item(Object stack, int x, int y) {
+		// Items can't be drawn see-through: while fading, leave them out until the rest is mostly there.
+		if (!(stack instanceof net.minecraft.world.item.ItemStack itemStack) || itemStack.isEmpty() || alpha < 0.45f) {
+			return false;
+		}
+		graphics.item(itemStack, x, y);
+		return true;
+	}
+
+	@Override
+	public boolean vanillaSprite(String path, int x, int y, int w, int h, int argb) {
+		int color = mul(argb);
+		if ((color >>> 24) < 4) {
+			return true;
+		}
+		Mc.blitVanillaSprite(graphics, path, x, y, w, h, color);
+		return true;
+	}
+
+	@Override
 	public void push() {
 		graphics.pose().pushMatrix();
 		scales.push(scale);

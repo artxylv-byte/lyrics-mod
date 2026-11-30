@@ -10,7 +10,7 @@
 uniform sampler2D Sampler0;
 
 layout(std140) uniform ArtlyricsLyrics {
-    // x: seconds, y: look (0 starlight, 1 smoke, 2 neon, 3 clean), z: glow strength, w: daylight (0..1)
+    // x: seconds, y: look (0 starlight, 1 smoke, 2 neon, 3 clean, 4 ember, 5 frost, 6 aurora, 7 glitch), z: glow, w: daylight (0..1)
     vec4 LyricParams;
     // x: radians one font pixel covers, y: soft shadow (0..1)
     vec4 LyricParams2;
@@ -94,6 +94,72 @@ void main() {
         rgb = sharp.rgb + (g1.rgb * 0.3 + g2.rgb * 0.15) * glow;
         a = sharp.a;
         core = sharp;
+    } else if (look == 4) {
+        // Ember: letters burning in the sky. Flames lick up from every stroke and sparks drift off.
+        vec2 p = gl_FragCoord.xy / fp;
+        float flame = 0.0;
+        for (int i = 1; i <= 10; i++) {
+            float k = float(i);
+            // Look further down for letters the higher up this pixel is, wobbling through moving noise.
+            vec2 wob = vec2((art_noise2(p * 0.12 + vec2(k * 1.7, -t * 2.6)) - 0.5) * 1.7 * k, -1.15 * k) * fp * texel;
+            flame += ringAvg(uv + wob, texel, 0.9 * fp, k).a * (1.0 - k / 11.0);
+        }
+        flame *= 0.3 * smoothstep(0.3, 0.8, art_fbm2(p * vec2(0.25, 0.12) + vec2(0.0, -t * 1.8), 3) + 0.2);
+        float heat = core.a;
+        float flameA = art_sat(flame * 0.8) * (1.0 - heat);
+        vec3 fire = mix(vec3(0.92, 0.2, 0.05), vec3(1.0, 0.66, 0.16), art_sat(flame * 1.6));
+        vec3 hot = mix(tint, vec3(1.0, 0.93, 0.72), 0.55);
+        // Sparks: tiny points rising above the words.
+        vec2 sc = vec2(p.x * 0.35, p.y * 0.35 - t * 1.4);
+        float sh = art_hash12(floor(sc));
+        float spark = art_sat(step(0.86, sh) * smoothstep(0.14, 0.0, length(fract(sc) - 0.5)) * g3.a * 6.0);
+        float flick = 0.9 + 0.1 * sin(t * 17.0 + p.x * 0.3);
+        rgb = hot * heat * flick + fire * flameA + vec3(1.0, 0.72, 0.32) * spark * 0.9 + g2.rgb * glow * 0.45;
+        a = art_sat(heat * 0.97 + flameA + spark * 0.6);
+    } else if (look == 5) {
+        // Frost: letters of ice with frosted rims, crystals glinting and a little cold mist around them.
+        vec2 p = gl_FragCoord.xy / fp;
+        vec4 sharp = texture(Sampler0, suv) * 0.75 + ringAvg(suv, texel, 0.4 * fp, 0.0) * 0.25;
+        float facet = floor(art_noise2(p * 0.45 + 2.0) * 5.0) / 5.0;
+        vec3 ice = mix(tint, vec3(0.86, 0.95, 1.0), 0.55) * (0.78 + 0.4 * facet);
+        float rim = g1.a * (1.0 - sharp.a);
+        vec2 cell = floor(gl_FragCoord.xy / max(2.0, fp * 1.2));
+        float h = art_hash12(cell + 7.0);
+        float glint = pow(max(sin(t * (1.5 + h * 2.5) + h * 30.0), 0.0), 24.0) * step(0.75, h);
+        float mistA = g3.a * 0.3 * glow * mix(1.0, 0.4, day);
+        rgb = ice * sharp.a + vec3(0.92, 0.98, 1.0) * rim * 0.85 + vec3(1.0) * glint * sharp.a + vec3(0.75, 0.88, 1.0) * mistA;
+        a = art_sat(sharp.a + rim * 0.7 + mistA);
+        core = sharp;
+    } else if (look == 6) {
+        // Aurora: the letters fill with slowly flowing bands of northern light, and curtains of it rise from them.
+        vec2 p = gl_FragCoord.xy / fp;
+        float band = art_fbm2(vec2(p.x * 0.04 + t * 0.12, p.y * 0.015), 3);
+        vec3 aur = mix(mix(vec3(0.30, 1.0, 0.68), vec3(0.45, 0.48, 1.0), art_sat(band * 1.6)), vec3(0.95, 0.45, 0.95), art_sat(band * 2.0 - 1.0));
+        aur = mix(aur, tint, 0.3);
+        float curtain = 0.0;
+        for (int i = 1; i <= 10; i++) {
+            float k = float(i);
+            curtain += ringAvg(uv - vec2(0.0, 1.45 * k) * fp * texel, texel, 0.8 * fp, k).a * (1.0 - k / 11.0);
+        }
+        curtain *= 1.1;
+        float rays = 0.55 + 0.45 * sin(p.x * 0.9 + t * 1.3 + art_noise2(vec2(p.x * 0.2, t * 0.3)) * 6.0);
+        float curtainA = curtain * 0.22 * rays * (1.0 - core.a) * glow * mix(1.0, 0.45, day);
+        rgb = aur * core.a * 1.05 + aur * curtainA + g2.rgb * glow * 0.35;
+        a = art_sat(core.a * 0.96 + curtainA);
+    } else if (look == 7) {
+        // Glitch: a broken screen in the sky. The colors split apart and slices jump sideways now and then.
+        float frame = floor(t * 12.0);
+        float row = floor(gl_FragCoord.y / (fp * 3.0));
+        float jump = step(0.9, art_hash12(vec2(row, frame))) * (art_hash12(vec2(frame, row + 3.0)) - 0.5) * 8.0;
+        float split = (1.2 + 1.8 * step(0.85, art_hash12(vec2(frame, 1.0)))) * fp;
+        vec2 base = uv + vec2(jump * fp, 0.0) * texel;
+        vec4 mid = texture(Sampler0, base);
+        float r = texture(Sampler0, base + vec2(split, 0.0) * texel).a;
+        float b = texture(Sampler0, base - vec2(split, 0.0) * texel).a;
+        vec3 col = mid.a > 0.02 ? mid.rgb / mid.a : tint;
+        float scan = 0.82 + 0.18 * step(0.5, fract(gl_FragCoord.y / max(2.0, fp * 0.8)));
+        rgb = (col * mid.a * 0.75 + vec3(1.0, 0.2, 0.45) * r * 0.55 + vec3(0.25, 0.6, 1.0) * b * 0.55) * scan + g2.rgb * glow * 0.3;
+        a = art_sat(max(max(r, mid.a), b) * 0.95);
     } else {
         // Starlight: letters made of light, glowing into the sky, with specks that twinkle.
         vec3 halo = g1.rgb * 0.55 + g2.rgb * 0.42 + g3.rgb * 0.3;

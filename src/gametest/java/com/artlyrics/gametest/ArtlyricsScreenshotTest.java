@@ -194,6 +194,8 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 				c.animation = ArtlyricsConfig.Animation.SWEEP;
 				c.effectColor = ArtlyricsConfig.EffectColor.WHITE;
 			});
+			pvpShots(context, world);
+
 			context.runOnClient(client -> {
 				ArtlyricsConfig c = Artlyrics.get().config();
 				c.effectColor = ArtlyricsConfig.EffectColor.AUTO;
@@ -213,8 +215,13 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 				context.waitTicks(10);
 				context.takeScreenshot("09-settings-page-" + (page + 1));
 			}
-			// The layout editor over the world.
+			// The layout editor over the world, with every HUD piece turned on.
 			context.runOnClient(client -> {
+				ArtlyricsConfig c = Artlyrics.get().config();
+				c.armorHud = true;
+				c.statsHud = true;
+				c.keysHud = true;
+				c.potionHud = true;
 				if (com.artlyrics.compat.Mc.screen(client) instanceof ArtlyricsScreen screen) {
 					screen.openLayout();
 				}
@@ -241,6 +248,140 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			context.runOnClient(client -> Artlyrics.get().config().menuTheme = ArtlyricsConfig.MenuTheme.DARK);
 			context.setScreen(() -> null);
 		}
+	}
+
+	/** Skywriting that follows you, falling lyrics, the armor display and looks, the PvP HUD and clear view. */
+	private static void pvpShots(ClientGameTestContext context, TestSingleplayerContext world) {
+		world.getServer().runCommand("time set 13000");
+		// Follow: the line is written straight ahead, then you turn right round; it should glide after you.
+		shot(context, "11a-follow-before-turn", 4_200, -14f, c -> c.apply(Look.STARLIGHT));
+		context.runOnClient(client -> {
+			client.player.setYRot(120f);
+			client.player.yRotO = 120f;
+		});
+		context.waitTicks(60);
+		context.takeScreenshot("11b-follow-after-turn");
+
+		// A hit knocks the letters out of the sky.
+		shot(context, "11c-before-hit", 4_200, -14f, c -> c.apply(Look.STARLIGHT));
+		context.runOnClient(client -> Artlyrics.get().combat().attacked(true, Artlyrics.get().config(), System.nanoTime()));
+		context.waitTicks(7);
+		context.takeScreenshot("11d-lyrics-falling");
+		shot(context, "11e-hover-before-hit", 9_300, 4f, c -> {
+			c.apply(Look.NEON);
+			c.displayMode = ArtlyricsConfig.DisplayMode.HOVER;
+		});
+		context.runOnClient(client -> Artlyrics.get().combat().attacked(false, Artlyrics.get().config(), System.nanoTime()));
+		context.waitTicks(9);
+		context.takeScreenshot("11f-hover-lyrics-falling");
+
+		// Gear and effects for the HUD.
+		world.getServer().runCommand("item replace entity @p armor.head with minecraft:netherite_helmet[minecraft:damage=60]");
+		world.getServer().runCommand("item replace entity @p armor.chest with minecraft:netherite_chestplate[minecraft:damage=400,minecraft:trim={material:\"minecraft:amethyst\",pattern:\"minecraft:silence\"}]");
+		world.getServer().runCommand("item replace entity @p armor.legs with minecraft:diamond_leggings[minecraft:damage=150]");
+		world.getServer().runCommand("item replace entity @p armor.feet with minecraft:diamond_boots[minecraft:damage=380]");
+		world.getServer().runCommand("item replace entity @p weapon.mainhand with minecraft:netherite_sword[minecraft:damage=500]");
+		world.getServer().runCommand("item replace entity @p weapon.offhand with minecraft:totem_of_undying");
+		// (Hiding an effect's particles also hides its icon, so these show their particles.)
+		world.getServer().runCommand("effect give @p minecraft:speed 120 1");
+		world.getServer().runCommand("effect give @p minecraft:strength 30 0");
+		world.getServer().runCommand("effect give @p minecraft:fire_resistance 9 0");
+		context.waitTicks(10);
+		for (ArtlyricsConfig.ArmorHudStyle style : ArtlyricsConfig.ArmorHudStyle.values()) {
+			shot(context, "12-armor-hud-" + style.name().toLowerCase(java.util.Locale.ROOT), 4_200, -14f, c -> {
+				c.apply(Look.STARLIGHT);
+				c.armorHud = true;
+				c.armorStyle = style;
+				c.statsHud = true;
+				c.keysHud = true;
+				c.potionHud = true;
+			});
+		}
+
+		// Armor looks, seen from the front.
+		context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT));
+		shot(context, "13a-armor-plain", 4_200, 10f, c -> c.apply(Look.STARLIGHT));
+		shot(context, "13b-armor-amethyst-glow", 4_200, 10f, c -> {
+			c.apply(Look.STARLIGHT);
+			c.armorTint = ArtlyricsConfig.ArmorTint.AMETHYST;
+			c.armorGlow = true;
+		});
+		shot(context, "13c-armor-ember-shimmer", 4_200, 10f, c -> {
+			c.apply(Look.STARLIGHT);
+			c.armorTint = ArtlyricsConfig.ArmorTint.EMBER;
+			c.armorShimmer = true;
+		});
+		context.runOnClient(client -> client.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+
+		// Clear view: a smaller totem in the hand, lower fire and a smaller totem pop.
+		shot(context, "14a-totem-in-hand-normal", 4_200, -14f, c -> c.apply(Look.STARLIGHT));
+		shot(context, "14b-totem-in-hand-small", 4_200, -14f, c -> {
+			c.apply(Look.STARLIGHT);
+			c.shieldSize = 0.5f;
+		});
+		world.getServer().runCommand("effect give @p minecraft:fire_resistance 60 0 true");
+		world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).setRemainingFireTicks(600));
+		shot(context, "14c-fire-normal", 4_200, -14f, c -> c.apply(Look.STARLIGHT));
+		shot(context, "14d-fire-lowered", 4_200, -14f, c -> {
+			c.apply(Look.STARLIGHT);
+			c.fireLower = 1f;
+		});
+		world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().get(0).setRemainingFireTicks(0));
+		context.runOnClient(client -> {
+			Artlyrics.get().config().totemSize = 0.4f;
+			client.gameRenderer.displayItemActivation(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING));
+		});
+		context.waitTicks(12);
+		context.takeScreenshot("14e-totem-pop-small");
+
+		// The new song cards and sky looks.
+		int i = 0;
+		for (ArtlyricsConfig.CardStyle style : new ArtlyricsConfig.CardStyle[] {ArtlyricsConfig.CardStyle.TAPE,
+				ArtlyricsConfig.CardStyle.POLAROID, ArtlyricsConfig.CardStyle.NEON, ArtlyricsConfig.CardStyle.WAVE}) {
+			Look look = new Look[] {Look.BONFIRE, Look.FROSTBITE, Look.NORTHERN, Look.GLITCH}[i++];
+			shot(context, "16-" + style.name().toLowerCase(java.util.Locale.ROOT) + "-card-" + look.name().toLowerCase(java.util.Locale.ROOT),
+					4_200, -14f, c -> {
+						c.apply(look);
+						c.cardStyle = style;
+					});
+		}
+
+		// Fight mode: the lyrics move up and fade, the sky dims.
+		shot(context, "15a-fight-mode", 4_200, -14f, c -> {
+			c.apply(Look.STARLIGHT);
+			c.sky = com.artlyrics.sky.SkyTheme.AURORA;
+			c.fightMode = true;
+		});
+		context.runOnClient(client -> Artlyrics.get().combat().hurt(Artlyrics.get().config(), System.nanoTime()));
+		context.waitTicks(20);
+		context.takeScreenshot("15b-fight-mode-in-fight");
+		// The FPS boost turns Minecraft's particles, shadows and clouds down, and puts them back after.
+		Object[] before = new Object[3];
+		context.runOnClient(client -> {
+			before[0] = client.options.particles().get();
+			before[1] = client.options.entityShadows().get();
+			before[2] = client.options.cloudStatus().get();
+			Artlyrics.get().config().fpsBoost = ArtlyricsConfig.Boost.ALWAYS;
+		});
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			if (client.options.particles().get() != net.minecraft.server.level.ParticleStatus.MINIMAL
+					|| client.options.entityShadows().get() || client.options.cloudStatus().get() != net.minecraft.client.CloudStatus.OFF) {
+				throw new AssertionError("The FPS boost didn't turn particles, shadows and clouds down");
+			}
+			Artlyrics.get().config().fpsBoost = ArtlyricsConfig.Boost.OFF;
+		});
+		context.waitTicks(3);
+		context.runOnClient(client -> {
+			if (client.options.particles().get() != before[0] || !client.options.entityShadows().get().equals(before[1])
+					|| client.options.cloudStatus().get() != before[2]) {
+				throw new AssertionError("The FPS boost didn't put the settings back");
+			}
+		});
+
+		world.getServer().runCommand("clear @p");
+		world.getServer().runCommand("effect clear @p");
+		world.getServer().runCommand("time set 18000");
 	}
 
 	/** Every bundled font must have loaded: text in it measures differently from Minecraft's default font. */
@@ -313,6 +454,18 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			c.skyLook = defaults.skyLook;
 			c.uppercase = defaults.uppercase;
 			c.skyHeight = defaults.skyHeight;
+			c.armorHud = false;
+			c.statsHud = false;
+			c.keysHud = false;
+			c.potionHud = false;
+			c.armorTint = defaults.armorTint;
+			c.armorGlow = false;
+			c.armorShimmer = false;
+			c.armorMusic = false;
+			c.fightMode = false;
+			c.fireLower = 0f;
+			c.shieldSize = 1f;
+			c.totemSize = 1f;
 			setup.accept(c);
 			mod.settingsChanged();
 

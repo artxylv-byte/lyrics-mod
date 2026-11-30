@@ -103,6 +103,40 @@ class SettingsUiPreviewTest {
 	}
 
 	@Test
+	void renderEveryCardStyleAndThePvpHud() throws Exception {
+		for (com.artlyrics.config.ArtlyricsConfig.CardStyle style : com.artlyrics.config.ArtlyricsConfig.CardStyle.values()) {
+			FakeHost host = new FakeHost();
+			host.config.apply(Look.STARLIGHT);
+			host.config.cardStyle = style;
+			host.config.cardCorner = com.artlyrics.config.ArtlyricsConfig.CardCorner.TOP_LEFT;
+			JavaCanvas canvas = new JavaCanvas(W, H, SCALE);
+			canvas.paintBackdrop();
+			SongCardView view = new SongCardView();
+			long t = 1_000_000_000L;
+			for (int i = 0; i < 30; i++) {
+				view.drawHud(i == 29 ? canvas : new JavaCanvas(W, H, 1), host, t + i * 50_000_000L);
+			}
+			canvas.save(OUT.resolve("style-" + style.name().toLowerCase() + ".png"));
+		}
+		for (com.artlyrics.config.ArtlyricsConfig.ArmorHudStyle style : com.artlyrics.config.ArtlyricsConfig.ArmorHudStyle.values()) {
+			FakeHost host = new FakeHost();
+			host.config.armorHud = true;
+			host.config.armorStyle = style;
+			host.config.statsHud = true;
+			host.config.keysHud = true;
+			host.config.potionHud = true;
+			JavaCanvas canvas = new JavaCanvas(W, H, SCALE);
+			canvas.paintBackdrop();
+			new PvpHudView().drawHud(canvas, host.config, HudData.sample(1_000_000_000L, id -> null), 1_000_000_000L);
+			canvas.save(OUT.resolve("pvp-hud-" + style.name().toLowerCase() + ".png"));
+		}
+		for (SettingsUi.Page page : new SettingsUi.Page[] {SettingsUi.Page.FIGHTS, SettingsUi.Page.PVP_HUD, SettingsUi.Page.ARMOR,
+				SettingsUi.Page.BOOST, SettingsUi.Page.CLEAR_VIEW}) {
+			render(new FakeHost(), page, 0, "page-" + page.name().toLowerCase(), W, H);
+		}
+	}
+
+	@Test
 	void renderMiniAndExpandedCards() throws Exception {
 		for (com.artlyrics.config.ArtlyricsConfig.CardStyle style : new com.artlyrics.config.ArtlyricsConfig.CardStyle[] {
 				com.artlyrics.config.ArtlyricsConfig.CardStyle.PILL, com.artlyrics.config.ArtlyricsConfig.CardStyle.PLAYER}) {
@@ -161,11 +195,16 @@ class SettingsUiPreviewTest {
 		int switchX = panelX + panelW - 12 - 11;
 		ui.mouseClicked(switchX, panelY + SettingsUi.BAR_H + 9 + 2 + 6, 0);
 		assertEquals(false, host.config.enabled);
-		// The Extras tab in the top bar switches to its first page; Lyrics goes back to the last page there.
+		// The PvP and Extras tabs in the top bar switch to their first page; Lyrics goes back to the last page there.
 		ui.render(canvas, -1, -1, 2_500_000_000L);
 		int side = panelW < 380 ? 30 : 112;
 		int lyricsTabW = Math.max(58, canvas.textWidth("LYRICS", com.artlyrics.config.ArtlyricsConfig.TextFont.SOFT) + 22);
-		int extrasX = panelX + side + 8 + lyricsTabW + 2 + 10;
+		int pvpTabW = Math.max(58, canvas.textWidth("PVP", com.artlyrics.config.ArtlyricsConfig.TextFont.SOFT) + 22);
+		int pvpX = panelX + side + 8 + lyricsTabW + 2 + 10;
+		ui.mouseClicked(pvpX, panelY + 10, 0);
+		assertEquals(SettingsUi.Page.FIGHTS, ui.page());
+		ui.render(canvas, -1, -1, 2_700_000_000L);
+		int extrasX = panelX + side + 8 + lyricsTabW + 2 + pvpTabW + 2 + 10;
 		ui.mouseClicked(extrasX, panelY + 10, 0);
 		assertEquals(SettingsUi.Page.SKIES, ui.page());
 		ui.render(canvas, -1, -1, 3_000_000_000L);

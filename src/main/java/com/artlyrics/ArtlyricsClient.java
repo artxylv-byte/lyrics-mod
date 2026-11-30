@@ -96,7 +96,16 @@ public final class ArtlyricsClient implements ClientModInitializer {
 			renderer.render(pose, out);
 		});
 		Mc.addHudElementBeforeChat("song_card", new SongCardHud());
+		Mc.addCanvasHud("pvp_hud", com.artlyrics.render.PvpHud.INSTANCE::draw);
+		com.artlyrics.pvp.FpsBoost boost = new com.artlyrics.pvp.FpsBoost();
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> renderer.reset());
+		// Hits you give: falling lyrics and fight mode. The event also runs on the built-in server; only the client counts.
+		net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
+			if (world.isClientSide() && player == Minecraft.getInstance().player && entity instanceof net.minecraft.world.entity.LivingEntity) {
+				mod.combat().attacked(entity instanceof net.minecraft.world.entity.player.Player, config, System.nanoTime());
+			}
+			return net.minecraft.world.InteractionResult.PASS;
+		});
 
 		openMenu = Mc.registerKey(new KeyMapping("key.artlyrics.menu", GLFW.GLFW_KEY_K, CATEGORY));
 		toggleLyrics = Mc.registerKey(new KeyMapping("key.artlyrics.toggle", InputConstants.UNKNOWN.getValue(), CATEGORY));
@@ -119,12 +128,15 @@ public final class ArtlyricsClient implements ClientModInitializer {
 		mod.setSpotify(spotify);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+			boost.restore(client, config); // left over if the game didn't close properly while boosted
 			tracker.start();
 			if (config.updates != ArtlyricsConfig.UpdateMode.OFF) {
 				updater.check(config.updates == ArtlyricsConfig.UpdateMode.AUTOMATIC);
 			}
 		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+			boost.restore(client, config);
+			client.options.save();
 			tracker.close();
 			lyrics.close();
 			covers.close();
@@ -139,6 +151,9 @@ public final class ArtlyricsClient implements ClientModInitializer {
 			mod.updateHoliday();
 			tellAboutUpdate(client, mod);
 			mod.songTick();
+			watchHurt(client, mod, now);
+			boost.update(client, config, mod.combat(), now);
+			com.artlyrics.render.PvpHud.INSTANCE.poll(client, now);
 			handleKeys(client, mod);
 		});
 
@@ -153,6 +168,25 @@ public final class ArtlyricsClient implements ClientModInitializer {
 				Mc.overlay(client, Component.translatable(toast));
 			}
 		}
+	}
+
+	private static int lastHurtTime;
+
+	/** Hits you take from someone (not falls or fire) count as fighting. */
+	private static void watchHurt(Minecraft client, Artlyrics mod, long now) {
+		net.minecraft.client.player.LocalPlayer player = client.player;
+		if (player == null) {
+			lastHurtTime = 0;
+			return;
+		}
+		int hurtTime = player.hurtTime;
+		if (hurtTime > lastHurtTime) {
+			net.minecraft.world.damagesource.DamageSource source = player.getLastDamageSource();
+			if (source != null && source.getEntity() != null && source.getEntity() != player) {
+				mod.combat().hurt(mod.config(), now);
+			}
+		}
+		lastHurtTime = hurtTime;
 	}
 
 	private static Updater.State toldState;

@@ -85,8 +85,18 @@ public final class SongCardView {
 	private List<List<Piece>> previousRows = List.of();
 	private @Nullable String status;
 
-	private record Piece(String text, int width, int color) {
+	/** A word on the card. {@code state}: 0 not sung yet (or no lyrics), 1 sung, 2 being sung. */
+	private record Piece(String text, int width, int color, int state) {
+		Piece(String text, int width, int color) {
+			this(text, width, color, 0);
+		}
 	}
+
+	private static final int TAPE_TOP = 62;
+	private static final int POLAROID_W = 104;
+	private static final int WAVE_W = 196;
+	private static final int WAVE_ART = 24;
+	private static final int WAVE_H = 16;
 
 	private void tick(long now) {
 		dt = hasFrame ? Math.min(0.25f, (now - lastNanos) / 1e9f) : 0f;
@@ -123,7 +133,7 @@ public final class SongCardView {
 		c.translate(x, y + (1f - eased) * (top ? -6f : 6f));
 		c.scale(s);
 		float alpha = c.alpha();
-		c.setAlpha(alpha * eased);
+		c.setAlpha(alpha * eased * host.hudFade());
 		drawCard(c, host, lastTrack, 0, 0, cardWidth(config), height, now);
 		c.setAlpha(alpha);
 		c.pop();
@@ -141,9 +151,28 @@ public final class SongCardView {
 		if (config.cardStyle == ArtlyricsConfig.CardStyle.PILL) {
 			return measurePill(c, host, now);
 		}
-		computeContent(c, host, width(config) - PAD * 2, now);
+		int textWidth = switch (config.cardStyle) {
+			case TAPE -> width(config) - 24;
+			case POLAROID -> width(config) - 16;
+			default -> width(config) - PAD * 2;
+		};
+		computeContent(c, host, textWidth, now);
 		int target = !rows.isEmpty() ? rows.size() : status != null ? 1 : 0;
 		shownRows = shownRows < 0 ? target : shownRows + (target - shownRows) * Easing.approach(dt, 10f);
+		switch (config.cardStyle) {
+			case TAPE -> {
+				return TAPE_TOP + Math.round(Math.max(1f, shownRows) * ROW) + 6;
+			}
+			case POLAROID -> {
+				int photo = width(config) - 16;
+				return 8 + photo + 5 + 10 + (config.cardArtist ? 9 : 0) + Math.round(shownRows * ROW) + 6;
+			}
+			case WAVE -> {
+				return PAD + WAVE_ART + 4 + WAVE_H + 3 + Math.round(shownRows * ROW) + (shownRows > 0.05f ? PAD - 2 : 2);
+			}
+			default -> {
+			}
+		}
 		int h = PAD + art(config) + PAD + (config.cardProgress ? ROW : 0);
 		if (config.cardStyle == ArtlyricsConfig.CardStyle.PLAYER && !rows.isEmpty()) {
 			// Expanded: the line before, the current one and the next ones.
@@ -155,9 +184,29 @@ public final class SongCardView {
 	/** Draws the card with its top-left at (x, y), unscaled, using the content from {@link #measure}. */
 	public void drawCard(Canvas c, UiHost host, NowPlaying track, int x, int y, int width, int height, long now) {
 		ArtlyricsConfig config = host.config();
-		if (config.cardStyle == ArtlyricsConfig.CardStyle.PILL) {
-			drawPill(c, host, track, x, y, width, now);
-			return;
+		switch (config.cardStyle) {
+			case PILL -> {
+				drawPill(c, host, track, x, y, width, now);
+				return;
+			}
+			case TAPE -> {
+				drawTape(c, host, track, x, y, width, height, now);
+				return;
+			}
+			case POLAROID -> {
+				drawPolaroid(c, host, track, x, y, width, height, now);
+				return;
+			}
+			case NEON -> {
+				drawNeon(c, host, track, x, y, width, height, now);
+				return;
+			}
+			case WAVE -> {
+				drawWave(c, host, track, x, y, width, height, now);
+				return;
+			}
+			default -> {
+			}
 		}
 		Palette palette = config.palette();
 		int accent = Theme.accent(palette.from());
@@ -219,6 +268,232 @@ public final class SongCardView {
 		} else {
 			drawLyrics(c, x + PAD, cy, width - PAD * 2, cardFont(config.font), now);
 		}
+	}
+
+	// ---- Tape, Photo, Neon, Wave ----
+
+	/** The art tile: the cover, or the palette's gradient with a note while there is none. */
+	private void drawArt(Canvas c, UiHost host, ArtlyricsConfig config, Palette palette, int x, int y, int size, long now) {
+		double seconds = now / 1e9;
+		c.gradientV(x, y, x + size, y + size, 0xFF000000 | palette.colorAt(0f, seconds), 0xFF000000 | palette.colorAt(1f, seconds));
+		c.push();
+		float s = Math.max(1f, size / 22f);
+		c.translate(x + size / 2f - 5f * s, y + size / 2f - 5f * s);
+		c.scale(s);
+		c.icon("note", 0, 0, 0xE0FFFFFF);
+		c.pop();
+		drawCover(c, host, config, x, y, size, now);
+	}
+
+	private static float songProgress(NowPlaying track, long positionMs) {
+		return track.durationMs() > 0 ? Easing.clamp01(positionMs / (float) track.durationMs()) : 0f;
+	}
+
+	/** A cassette: label with the title, a window with two reels that turn and wind the tape across, lyrics below. */
+	private void drawTape(Canvas c, UiHost host, NowPlaying track, int x, int y, int w, int h, long now) {
+		ArtlyricsConfig config = host.config();
+		Palette palette = config.palette();
+		Theme.apply(config.menuTheme);
+		if (track.playing()) {
+			vinylTurn += dt * 0.8;
+		}
+		float shell = Math.max(0.55f, config.cardOpacity);
+		Draw.roundRect(c, x, y, x + w, y + h, 6, Draw.withAlpha(0x1E1D24, shell));
+		Draw.roundOutline(c, x, y, x + w, y + h, 6, Draw.withAlpha(0xFFFFFF, 0.1f));
+		// The four screws.
+		for (int[] p : new int[][] {{x + 4, y + 4}, {x + w - 4, y + 4}, {x + 4, y + h - 4}, {x + w - 4, y + h - 4}}) {
+			Draw.circle(c, p[0], p[1], 1.6f, 0x70FFFFFF);
+		}
+		// The paper label.
+		int lx0 = x + 8;
+		int lx1 = x + w - 8;
+		int ly0 = y + 6;
+		Draw.roundRect(c, lx0, ly0, lx1, ly0 + 31, 3, Draw.withAlpha(0xF1ECDF, Math.max(0.85f, shell)));
+		Draw.gradientH(c, lx0, ly0 + 24, lx1, ly0 + 27, 0xFF000000 | palette.from(), 0xFF000000 | palette.to());
+		int ink = 0xFF2A2631;
+		c.text(Draw.ellipsize(c, track.title(), FONT, lx1 - lx0 - 10), FONT, lx0 + 5, ly0 + 4, ink, false);
+		String sub = config.cardArtist ? track.artist() : "";
+		if (!track.playing()) {
+			sub = sub.isBlank() ? host.tr("artlyrics.card.paused") : sub + "  ·  " + host.tr("artlyrics.card.paused");
+		}
+		if (!sub.isBlank()) {
+			c.text(Draw.ellipsize(c, sub, FONT, lx1 - lx0 - 10), FONT, lx0 + 5, ly0 + 14, 0xFF77727F, false);
+		}
+		// The window with the reels: the tape winds from the left one to the right one as the song plays.
+		int wx0 = x + 34;
+		int wx1 = x + w - 34;
+		int wy0 = y + 41;
+		int wy1 = y + 58;
+		Draw.roundRect(c, wx0, wy0, wx1, wy1, 8, 0xE60C0C10);
+		float p = songProgress(track, host.positionMs());
+		float cyR = (wy0 + wy1) / 2f;
+		float[] reels = {wx0 + 9.5f, wx1 - 9.5f};
+		float[] wound = {3.4f + 3.6f * (1f - p), 3.4f + 3.6f * p};
+		c.fill(Math.round(reels[0]), wy1 - 3, Math.round(reels[1]), wy1 - 2, 0xFF3B2A22);
+		for (int i = 0; i < 2; i++) {
+			Draw.circle(c, reels[i], cyR, wound[i] + 0.8f, 0xFF2A1E18);
+			Draw.circle(c, reels[i], cyR, wound[i], 0xFF7A5238);
+			Draw.circle(c, reels[i], cyR, 3.2f, 0xFFE9E3D6);
+			double a = vinylTurn * Math.PI * 2 * (i == 0 ? 1 : 1.15);
+			for (int k = 0; k < 3; k++) {
+				double ak = a + k * Math.PI * 2 / 3;
+				Draw.circle(c, reels[i] + (float) Math.cos(ak) * 1.8f, cyR + (float) Math.sin(ak) * 1.8f, 0.8f, 0xFF2A2631);
+			}
+		}
+		drawLyrics(c, x + 12, y + TAPE_TOP - 2, w - 24, cardFont(config.font), now);
+	}
+
+	/** An instant photo: white frame, the cover as the picture, a strip of tape and a handwritten caption. */
+	private void drawPolaroid(Canvas c, UiHost host, NowPlaying track, int x, int y, int w, int h, long now) {
+		ArtlyricsConfig config = host.config();
+		Palette palette = config.palette();
+		Theme.apply(config.menuTheme);
+		float paper = Math.max(0.85f, config.cardOpacity);
+		Draw.roundRect(c, x + 2, y + 3, x + w + 2, y + h + 3, 3, Draw.withAlpha(0x000000, 0.25f * paper));
+		Draw.roundRect(c, x, y, x + w, y + h, 3, Draw.withAlpha(0xF7F4EE, paper));
+		int photo = w - 16;
+		drawArt(c, host, config, palette, x + 8, y + 8, photo, now);
+		c.fill(x + 8, y + 8, x + 8 + photo, y + 9, 0x30000000);
+		// A strip of tape holding it up.
+		c.fill(x + w / 2 - 16, y - 4, x + w / 2 + 16, y + 6, Draw.withAlpha(Palette.lerpRgb(palette.from(), 0xFFFFFF, 0.35f), 0.6f));
+		TextFont hand = TextFont.HANDWRITTEN;
+		int ink = 0xFF2B2A33;
+		int ty = y + 8 + photo + 5;
+		c.text(Draw.ellipsize(c, track.title(), hand, w - 16), hand, x + 8, ty, ink, false);
+		ty += 10;
+		if (config.cardArtist) {
+			c.text(Draw.ellipsize(c, track.artist(), hand, w - 16), hand, x + 8, ty, 0xFF7B7784, false);
+			ty += 9;
+		}
+		int accentInk = 0xFF000000 | Palette.lerpRgb(palette.accent() == 0xFFFFFF ? palette.to() : palette.accent(), 0x000000, 0.35f);
+		int sungInk = 0xFF000000 | Palette.lerpRgb(palette.to(), 0x2B2A33, 0.55f);
+		drawLyrics(c, x + 8, ty - 1, w - 16, hand, now, new int[] {0xFFAFAAB8, sungInk, accentInk, 0xFF8E8A96});
+	}
+
+	/** A neon sign: glowing tubes around the card and the words, buzzing and now and then flickering. */
+	private void drawNeon(Canvas c, UiHost host, NowPlaying track, int x, int y, int w, int h, long now) {
+		ArtlyricsConfig config = host.config();
+		Palette palette = config.palette();
+		Theme.apply(config.menuTheme);
+		double seconds = now / 1e9;
+		int neon = palette.colorAt(0.5f + 0.5f * (float) Math.sin(seconds * 0.4), seconds);
+		int bright = Palette.lerpRgb(neon, 0xFFFFFF, 0.55f);
+		float flicker = 0.9f + 0.1f * (float) (Math.sin(seconds * 31.0) * Math.sin(seconds * 17.0));
+		if (Math.sin(seconds * 1.3) * Math.sin(seconds * 2.9) > 0.96) {
+			flicker *= 0.55f; // the tube stutters
+		}
+		Draw.roundRect(c, x, y, x + w, y + h, 6, Draw.withAlpha(0x08070D, Math.max(0.6f, config.cardOpacity)));
+		for (int i = 3; i >= 1; i--) {
+			Draw.roundOutline(c, x - i, y - i, x + w + i, y + h + i, 6 + i, Draw.withAlpha(neon, (0.42f - i * 0.11f) * flicker));
+		}
+		Draw.roundOutline(c, x, y, x + w, y + h, 6, Draw.withAlpha(bright, 0.95f * flicker));
+		int ax = x + PAD;
+		int ay = y + PAD;
+		drawArt(c, host, config, palette, ax, ay, ART, now);
+		Draw.roundOutline(c, ax - 1, ay - 1, ax + ART + 1, ay + ART + 1, 3, Draw.withAlpha(bright, 0.8f * flicker));
+		int tx = ax + ART + 7;
+		int tw = x + w - PAD - tx;
+		glowText(c, Draw.ellipsize(c, track.title(), FONT, tw), FONT, tx, ay + 2, neon, bright, flicker);
+		String sub = config.cardArtist ? track.artist() : "";
+		if (!track.playing()) {
+			sub = sub.isBlank() ? host.tr("artlyrics.card.paused") : sub + "  ·  " + host.tr("artlyrics.card.paused");
+		}
+		if (!sub.isBlank()) {
+			c.text(Draw.ellipsize(c, sub, FONT, tw), FONT, tx, ay + 13, Draw.withAlpha(neon, 0.7f * flicker), false);
+		}
+		int cy = ay + ART + PAD;
+		if (config.cardProgress) {
+			int bx0 = x + PAD;
+			int bx1 = x + w - PAD;
+			float p = songProgress(track, host.positionMs());
+			int filled = bx0 + Math.round((bx1 - bx0) * p);
+			c.fill(bx0, cy + 4, bx1, cy + 5, Draw.withAlpha(neon, 0.25f));
+			c.fill(bx0, cy + 3, filled, cy + 6, Draw.withAlpha(neon, 0.3f * flicker));
+			c.fill(bx0, cy + 4, filled, cy + 5, Draw.withAlpha(bright, flicker));
+			Draw.circle(c, filled, cy + 4.5f, 3f, Draw.withAlpha(neon, 0.45f * flicker));
+			Draw.circle(c, filled, cy + 4.5f, 1.6f, Draw.withAlpha(0xFFFFFF, flicker));
+			cy += ROW;
+		}
+		drawLyrics(c, x + PAD, cy, w - PAD * 2, cardFont(config.font), now, new int[] {
+				Draw.withAlpha(neon, 0.35f), Draw.withAlpha(bright, flicker), 0xFFFFFFFF, Draw.withAlpha(neon, 0.6f)});
+	}
+
+	/** Text in a neon tube: a soft glow in {@code glow} around letters in {@code core}. */
+	private static void glowText(Canvas c, String text, TextFont font, int x, int y, int glow, int core, float flicker) {
+		int halo = Draw.withAlpha(glow, 0.28f * flicker);
+		c.text(text, font, x - 1, y, halo, false);
+		c.text(text, font, x + 1, y, halo, false);
+		c.text(text, font, x, y - 1, halo, false);
+		c.text(text, font, x, y + 1, halo, false);
+		c.text(text, font, x, y, Draw.withAlpha(core, flicker), false);
+	}
+
+	/** A slim card with the song's waveform: lit up to where the song is, bouncing near the playhead with the words. */
+	private void drawWave(Canvas c, UiHost host, NowPlaying track, int x, int y, int w, int h, long now) {
+		ArtlyricsConfig config = host.config();
+		Palette palette = config.palette();
+		Theme.apply(config.menuTheme);
+		double seconds = now / 1e9;
+		Draw.roundRect(c, x, y, x + w, y + h, 8, Draw.withAlpha(Theme.CARD_BG, config.cardOpacity));
+		Draw.roundOutline(c, x, y, x + w, y + h, 8, Draw.withAlpha(Theme.HIGHLIGHT, 0.07f));
+		int ax = x + PAD;
+		int ay = y + PAD;
+		drawArt(c, host, config, palette, ax, ay, WAVE_ART, now);
+		int tx = ax + WAVE_ART + 7;
+		long pos = host.positionMs();
+		String time = clock(pos) + (track.durationMs() > 0 ? " / " + clock(track.durationMs()) : "");
+		int timeW = c.textWidth(time, null);
+		int tw = x + w - PAD - tx - timeW - 6;
+		c.text(Draw.ellipsize(c, track.title(), FONT, tw), FONT, tx, ay + 3, Theme.TEXT, false);
+		c.text(time, null, x + w - PAD - timeW, ay + 3, Theme.MUTED, false);
+		String sub = config.cardArtist ? track.artist() : "";
+		if (!track.playing()) {
+			sub = sub.isBlank() ? host.tr("artlyrics.card.paused") : sub + "  ·  " + host.tr("artlyrics.card.paused");
+		}
+		if (!sub.isBlank()) {
+			c.text(Draw.ellipsize(c, sub, FONT, x + w - PAD - tx), FONT, tx, ay + 14, Theme.MUTED, false);
+		}
+		// The waveform: a shape of its own for every song, lit up to the playhead.
+		int wy = ay + WAVE_ART + 4;
+		float mid = wy + WAVE_H / 2f;
+		int x0 = x + PAD;
+		int x1 = x + w - PAD;
+		int n = (x1 - x0) / 3;
+		float p = songProgress(track, pos);
+		float kick = beatAgeMs == Long.MAX_VALUE || !track.playing() ? 0f : (float) Math.exp(-beatAgeMs / 230.0);
+		int seed = track.title().hashCode() * 31 + track.artist().hashCode();
+		for (int i = 0; i < n; i++) {
+			float u = n > 1 ? i / (float) (n - 1) : 0f;
+			float shape = 0.25f + 0.75f * smoothNoise(i * 0.22f, seed);
+			float near = (float) Math.exp(-Math.pow((u - p) * 14.0, 2));
+			float wiggle = track.playing() ? 0.12f * (float) Math.sin(seconds * 9.0 + i * 0.9) * near : 0f;
+			float bh = Math.max(1f, shape * (WAVE_H / 2f - 1f) * (0.75f + 0.5f * kick * near + wiggle));
+			int bx = x0 + i * 3;
+			boolean played = u <= p;
+			int color = played ? 0xFF000000 | palette.colorAt(u, seconds) : Draw.withAlpha(Theme.HIGHLIGHT, 0.22f);
+			c.fill(bx, Math.round(mid - bh), bx + 2, Math.round(mid + bh), color);
+		}
+		int head = x0 + Math.round((n - 1) * 3 * p) + 1;
+		c.fill(head, wy, head + 1, wy + WAVE_H, 0xE0FFFFFF);
+		drawLyrics(c, x + PAD, wy + WAVE_H + 3, w - PAD * 2, cardFont(config.font), now);
+	}
+
+	/** Smooth repeatable noise in 0..1 along x, different for every seed. */
+	private static float smoothNoise(float x, int seed) {
+		int i = (int) Math.floor(x);
+		float f = x - i;
+		float a = hash01(i, seed);
+		float b = hash01(i + 1, seed);
+		float t = f * f * (3f - 2f * f);
+		return a + (b - a) * t;
+	}
+
+	private static float hash01(int i, int seed) {
+		int h = i * 0x27D4EB2D + seed * 0x165667B1;
+		h ^= h >>> 15;
+		h *= 0x85EBCA77;
+		h ^= h >>> 13;
+		return (h >>> 8) / (float) (1 << 24);
 	}
 
 	/** Where a card of size (w, h) goes on a screen of size (sw, sh): its top-left corner. */
@@ -474,12 +749,20 @@ public final class SongCardView {
 		if (config.cardStyle == ArtlyricsConfig.CardStyle.PLAYER) {
 			return PLAYER_ART;
 		}
+		if (config.cardStyle == ArtlyricsConfig.CardStyle.NEON) {
+			return ART;
+		}
 		return config.cardBigCover ? ART_BIG : ART;
 	}
 
 	/** The card's width for its style (unscaled). */
 	public static int width(ArtlyricsConfig config) {
-		return config.cardStyle == ArtlyricsConfig.CardStyle.PLAYER ? PLAYER_WIDTH : WIDTH;
+		return switch (config.cardStyle) {
+			case PLAYER -> PLAYER_WIDTH;
+			case POLAROID -> POLAROID_W;
+			case WAVE -> WAVE_W;
+			default -> WIDTH;
+		};
 	}
 
 	/**
@@ -592,12 +875,20 @@ public final class SongCardView {
 	}
 
 	private void drawLyrics(Canvas c, int x, int y, int width, TextFont font, long now) {
+		drawLyrics(c, x, y, width, font, now, null);
+	}
+
+	/**
+	 * The lyric rows. {@code stateColors} (not sung, sung, being sung; then the status text) recolors the words for
+	 * cards whose background isn't dark.
+	 */
+	private void drawLyrics(Canvas c, int x, int y, int width, TextFont font, long now, int @Nullable [] stateColors) {
 		float fade = Easing.inOutSine((now - lineChangedNanos) / 320_000_000f);
 		float alpha = c.alpha();
 		if (rows.isEmpty()) {
 			if (status != null && shownRows > 0.05f) {
 				c.setAlpha(alpha * fade * Math.min(1f, shownRows));
-				c.text(Draw.ellipsize(c, status, FONT, width), FONT, x, y + 2, Theme.MUTED, false);
+				c.text(Draw.ellipsize(c, status, FONT, width), FONT, x, y + 2, stateColors == null ? Theme.MUTED : stateColors[3], false);
 				c.setAlpha(alpha);
 			}
 			return;
@@ -609,7 +900,7 @@ public final class SongCardView {
 				c.setAlpha(alpha * (1f - fade) * Easing.clamp01(shownRows - r));
 				int px = x;
 				for (Piece piece : previousRows.get(r)) {
-					c.text(piece.text, font, px, py, piece.color, false);
+					c.text(piece.text, font, px, py, stateColors == null ? piece.color : stateColors[piece.state], false);
 					px += piece.width;
 				}
 				py += ROW;
@@ -623,7 +914,7 @@ public final class SongCardView {
 			c.setAlpha(alpha * fade * fit);
 			int px = x;
 			for (Piece piece : rows.get(r)) {
-				c.text(piece.text, font, px, ry, piece.color, false);
+				c.text(piece.text, font, px, ry, stateColors == null ? piece.color : stateColors[piece.state], false);
 				px += piece.width;
 			}
 			ry += ROW;
@@ -715,16 +1006,21 @@ public final class SongCardView {
 			LyricWord w = words.get(i);
 			String text = config.uppercase ? w.text().toUpperCase(Locale.ROOT) : w.text();
 			int color;
+			int state;
 			if (!live) {
 				color = Theme.FAINT;
+				state = 0;
 			} else if (i == active && w.isActiveAt(timeMs)) {
 				color = Theme.readable(0xFF000000 | palette.accent());
+				state = 2;
 			} else if (timeMs >= w.startMs()) {
 				color = Theme.readable(0xFF000000 | palette.colorAt(n > 1 ? i / (float) (n - 1) : 0.5f, seconds));
+				state = 1;
 			} else {
 				color = Theme.FAINT;
+				state = 0;
 			}
-			pieces[i] = new Piece(text, c.textWidth(text, font), color);
+			pieces[i] = new Piece(text, c.textWidth(text, font), color, state);
 		}
 		for (int start = 0; start < n; start++) {
 			List<List<Piece>> rows = new ArrayList<>();

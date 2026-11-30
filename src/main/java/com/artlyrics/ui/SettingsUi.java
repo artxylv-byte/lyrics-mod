@@ -38,7 +38,7 @@ import java.util.function.IntConsumer;
 public final class SettingsUi {
 	/** The tabs in the top bar: the pages about the lyrics themselves, and everything else. */
 	public enum Tab {
-		LYRICS, EXTRAS;
+		LYRICS, PVP, EXTRAS;
 
 		String key() {
 			return "artlyrics.ui.tab." + name().toLowerCase(Locale.ROOT);
@@ -48,7 +48,8 @@ public final class SettingsUi {
 	public enum Page {
 		HOME("home", Tab.LYRICS), NOW_PLAYING("note", Tab.LYRICS), LYRICS("lyrics", Tab.LYRICS), LOOK("palette", Tab.LYRICS),
 		SKIES("sky", Tab.EXTRAS), HOLIDAYS("star", Tab.EXTRAS), PLACEMENT("compass", Tab.LYRICS), CARD("card", Tab.LYRICS),
-		MUSIC("headphones", Tab.EXTRAS), SOURCES("search", Tab.EXTRAS);
+		MUSIC("headphones", Tab.EXTRAS), SOURCES("search", Tab.EXTRAS),
+		FIGHTS("sword", Tab.PVP), PVP_HUD("keys", Tab.PVP), ARMOR("armor", Tab.PVP), BOOST("bolt", Tab.PVP), CLEAR_VIEW("eye", Tab.PVP);
 
 		final String icon;
 		final Tab tab;
@@ -94,6 +95,10 @@ public final class SettingsUi {
 	private final SongCardView layoutCard = new SongCardView();
 	private int[] cardBox = new int[4];
 	private int[] hoverBox = new int[4];
+	/** Where each HUD piece is in the layout editor (x, y, w, h; w 0 when it's off). */
+	private final int[][] widgetBoxes = new int[ArtlyricsConfig.Widget.values().length][4];
+	private final PvpHudView hudView = new PvpHudView();
+	private final PvpHudView layoutHud = new PvpHudView();
 	private int screenW;
 	private int screenH;
 	private float focal;
@@ -271,6 +276,11 @@ public final class SettingsUi {
 			case SOURCES -> pageSources(c, start);
 			case HOME -> pageHome(c, start);
 			case SKIES -> pageSkies(c, start);
+			case FIGHTS -> pageFights(c, start);
+			case PVP_HUD -> pagePvpHud(c, start);
+			case ARMOR -> pageArmor(c, start);
+			case BOOST -> pageBoost(c, start);
+			case CLEAR_VIEW -> pageClearView(c, start);
 		};
 		c.unclip();
 		c.setAlpha(baseAlpha * open);
@@ -502,6 +512,38 @@ public final class SettingsUi {
 			cardBox = new int[4];
 		}
 
+		// Armor and PvP pieces that are turned on.
+		HudData hudSample = host.hudSample(now);
+		for (ArtlyricsConfig.Widget widget : ArtlyricsConfig.Widget.values()) {
+			int[] box = widgetBoxes[widget.ordinal()];
+			if (!config.shows(widget)) {
+				box[2] = 0;
+				continue;
+			}
+			ArtlyricsConfig.Spot spot = config.spot(widget);
+			int[] size = layoutHud.size(c, widget, config, hudSample);
+			int w = Math.max(16, Math.round(size[0] * spot.scale));
+			int h = Math.max(12, Math.round(size[1] * spot.scale));
+			int[] pos = PvpHudView.position(spot, sw, sh, w, h);
+			c.push();
+			c.translate(pos[0], pos[1]);
+			c.scale(spot.scale);
+			layoutHud.draw(c, widget, config, hudSample, 0, 0, now);
+			c.pop();
+			Theme.apply(config.menuTheme);
+			box[0] = pos[0];
+			box[1] = pos[1];
+			box[2] = w;
+			box[3] = h;
+			int id = 10 + widget.ordinal();
+			boolean over = layoutDrag == id || layoutDrag == 0 && inside(pos[0], pos[1], pos[0] + w, pos[1] + h);
+			Draw.roundOutline(c, pos[0] - 2, pos[1] - 2, pos[0] + w + 2, pos[1] + h + 2, 5, over ? accent : 0x80FFFFFF);
+			String label = host.tr(widget.translationKey()) + "  ·  " + Math.round(spot.scale * 100) + "%";
+			int labelY = pos[1] > 14 ? pos[1] - 12 : pos[1] + h + 4;
+			int labelX = Math.max(2, Math.min(pos[0], sw - c.textWidth(label, UI) - 4));
+			c.text(label, UI, labelX, labelY, over ? accent : 0xE0FFFFFF, true);
+		}
+
 		// Toolbar.
 		String hint = host.tr("artlyrics.layout.hint");
 		int resetW = c.textWidth(host.tr("artlyrics.layout.reset"), UI) + 16;
@@ -522,6 +564,10 @@ public final class SettingsUi {
 			config.cardScale = d.cardScale;
 			config.hoverRaise = d.hoverRaise;
 			config.hoverSide = d.hoverSide;
+			config.armorSpot = d.armorSpot;
+			config.statsSpot = d.statsSpot;
+			config.keysSpot = d.keysSpot;
+			config.potionSpot = d.potionSpot;
 			host.settingsChanged();
 		});
 		layoutButton(c, "done", host.tr("artlyrics.layout.done"), bx0 + barW - doneW - 6, by0 + 4, doneW, true, this::closeLayout);
@@ -555,6 +601,16 @@ public final class SettingsUi {
 			config.cardCorner = ArtlyricsConfig.CardCorner.CUSTOM;
 			config.cardX = Easing.clamp01(nx / Math.max(1f, screenW - w));
 			config.cardY = Easing.clamp01(ny / Math.max(1f, screenH - h));
+		} else if (layoutDrag >= 10) {
+			ArtlyricsConfig.Widget widget = ArtlyricsConfig.Widget.values()[layoutDrag - 10];
+			int[] box = widgetBoxes[widget.ordinal()];
+			int w = box[2];
+			int h = box[3];
+			float nx = snap((float) (x - dragDx), 6f, (screenW - w) / 2f, screenW - w - 6f);
+			float ny = snap((float) (y - dragDy), 6f, (screenH - h) / 2f, screenH - h - 6f);
+			ArtlyricsConfig.Spot spot = config.spot(widget);
+			spot.x = Easing.clamp01(nx / Math.max(1f, screenW - w));
+			spot.y = Easing.clamp01(ny / Math.max(1f, screenH - h));
 		} else if (layoutDrag == 2) {
 			float cxp = snap((float) (x - dragDx), screenW / 2f);
 			float cyp = snap((float) (y - dragDy), screenH / 2f);
@@ -1017,6 +1073,9 @@ public final class SettingsUi {
 		String distance = config.skyDistance == 0 ? host.tr("artlyrics.ui.auto") : config.skyDistance + " " + host.tr("artlyrics.ui.blocks");
 		y = rowSlider(c, "distance", "artlyrics.option.sky_distance", y, config.skyDistance, 0, 128, distance,
 				v -> config.skyDistance = v < 12 ? 0 : Math.max(16, Math.round(v / 4f) * 4));
+		ArtlyricsConfig.SkyFollow[] follows = ArtlyricsConfig.SkyFollow.values();
+		y = rowSelector(c, "skyFollow", "artlyrics.option.sky_follow", y, config.skyFollow.ordinal(),
+				labels(follows, ArtlyricsConfig.SkyFollow::translationKey), i -> config.skyFollow = follows[i]);
 		y = rowToggle(c, "scatter", "artlyrics.option.scatter", y, config.scatter, v -> config.scatter = v);
 		y = rowSlider(c, "drift", "artlyrics.option.drift", y, config.driftSpeed, 0f, 1f,
 				String.format(Locale.ROOT, "%.2f°/s", config.driftSpeed), v -> config.driftSpeed = round(v, 0.05f));
@@ -1087,6 +1146,150 @@ public final class SettingsUi {
 			}
 			y = rowToggle(c, "coverAnimate", "artlyrics.option.cover_animate", y, config.coverAnimate, v -> config.coverAnimate = v);
 		}
+		return y;
+	}
+
+	// ---- PvP ----
+
+	private int pageFights(Canvas c, int y) {
+		ArtlyricsConfig config = host.config();
+		y = section(c, "artlyrics.ui.section.hits", y);
+		ArtlyricsConfig.HitFall[] falls = ArtlyricsConfig.HitFall.values();
+		y = rowSelector(c, "hitFall", "artlyrics.option.hit_fall", y, config.hitFall.ordinal(),
+				labels(falls, ArtlyricsConfig.HitFall::translationKey), i -> config.hitFall = falls[i]);
+		y = section(c, "artlyrics.ui.section.fight_mode", y + 2);
+		y = rowToggle(c, "fightMode", "artlyrics.option.fight_mode", y, config.fightMode, v -> config.fightMode = v);
+		y = rowSlider(c, "fightSeconds", "artlyrics.option.fight_seconds", y, config.fightSeconds, 2f, 20f,
+				Math.round(config.fightSeconds) + " s", v -> config.fightSeconds = Math.round(v));
+		return y;
+	}
+
+	/** A dark area with HUD pieces drawn side by side from made-up values, as they'd look in the game. */
+	private int hudPreview(Canvas c, int y, ArtlyricsConfig.Widget... widgets) {
+		ArtlyricsConfig config = host.config();
+		HudData sample = host.hudSample(now);
+		int gap = 10;
+		int total = 0;
+		int tallest = 0;
+		List<int[]> sizes = new ArrayList<>();
+		for (ArtlyricsConfig.Widget w : widgets) {
+			int[] size = hudView.size(c, w, config, sample);
+			sizes.add(size);
+			total += size[0] + (total > 0 ? gap : 0);
+			tallest = Math.max(tallest, size[1]);
+		}
+		float s = Math.min(1f, (cw - 16) / (float) Math.max(1, total));
+		int areaH = Math.round(tallest * s) + 16;
+		Draw.roundRect(c, cx, y, cx + cw, y + areaH, 6, Theme.PREVIEW_BG);
+		c.push();
+		c.translate(cx + (cw - total * s) / 2f, y + 8);
+		c.scale(s);
+		int x = 0;
+		for (int i = 0; i < widgets.length; i++) {
+			int[] size = sizes.get(i);
+			if (size[0] <= 0) {
+				continue;
+			}
+			hudView.draw(c, widgets[i], config, sample, x, (tallest - size[1]) / 2, now);
+			Theme.apply(config.menuTheme);
+			x += size[0] + gap;
+		}
+		c.pop();
+		return y + areaH + 6;
+	}
+
+	private int pagePvpHud(Canvas c, int y) {
+		ArtlyricsConfig config = host.config();
+		y = hudPreview(c, y, ArtlyricsConfig.Widget.KEYS, ArtlyricsConfig.Widget.STATS, ArtlyricsConfig.Widget.POTIONS);
+		y = rowButton(c, "hudLayout", "artlyrics.option.layout", "artlyrics.option.layout.button", y, this::openLayout);
+		y = section(c, "artlyrics.ui.section.stats", y + 2);
+		y = rowToggle(c, "statsHud", "artlyrics.option.stats_hud", y, config.statsHud, v -> config.statsHud = v);
+		if (config.statsHud) {
+			y = rowToggle(c, "statsFps", "artlyrics.option.stats_fps", y, config.statsFps, v -> config.statsFps = v);
+			y = rowToggle(c, "statsCps", "artlyrics.option.stats_cps", y, config.statsCps, v -> config.statsCps = v);
+			y = rowToggle(c, "statsPing", "artlyrics.option.stats_ping", y, config.statsPing, v -> config.statsPing = v);
+		}
+		y = section(c, "artlyrics.ui.section.keys", y + 2);
+		y = rowToggle(c, "keysHud", "artlyrics.option.keys_hud", y, config.keysHud, v -> config.keysHud = v);
+		y = section(c, "artlyrics.ui.section.potions", y + 2);
+		y = rowToggle(c, "potionHud", "artlyrics.option.potion_hud", y, config.potionHud, v -> config.potionHud = v);
+		return y;
+	}
+
+	private int pageArmor(Canvas c, int y) {
+		ArtlyricsConfig config = host.config();
+		y = hudPreview(c, y, ArtlyricsConfig.Widget.ARMOR);
+		y = section(c, "artlyrics.ui.section.armor_hud", y);
+		y = rowToggle(c, "armorHud", "artlyrics.option.armor_hud", y, config.armorHud, v -> config.armorHud = v);
+		ArtlyricsConfig.ArmorHudStyle[] styles = ArtlyricsConfig.ArmorHudStyle.values();
+		y = rowSelector(c, "armorStyle", "artlyrics.option.armor_style", y, config.armorStyle.ordinal(),
+				labels(styles, ArtlyricsConfig.ArmorHudStyle::translationKey), i -> config.armorStyle = styles[i]);
+		y = rowToggle(c, "armorHands", "artlyrics.option.armor_hands", y, config.armorHands, v -> config.armorHands = v);
+		y = rowButton(c, "armorLayout", "artlyrics.option.layout", "artlyrics.option.layout.button", y, this::openLayout);
+
+		y = section(c, "artlyrics.ui.section.armor_look", y + 2);
+		ArtlyricsConfig.ArmorTint[] tints = ArtlyricsConfig.ArmorTint.values();
+		int gap = 5;
+		int cols = cw >= 300 ? 5 : 3;
+		int tw = (cw - gap * (cols - 1)) / cols;
+		int th = 22;
+		double seconds = now / 1e9;
+		for (int i = 0; i < tints.length; i++) {
+			ArtlyricsConfig.ArmorTint tint = tints[i];
+			int tx = cx + (i % cols) * (tw + gap);
+			int ty = y + (i / cols) * (th + gap);
+			boolean selected = config.armorTint == tint;
+			float h = hover("tint:" + tint, insideContent(tx, ty, tx + tw, ty + th));
+			Draw.roundRect(c, tx, ty, tx + tw, ty + th, 5, Draw.lerpArgb(Theme.CARD, Theme.CARD_HOVER, h));
+			int swatch = switch (tint) {
+				case NONE -> Theme.OFF;
+				case SONG -> 0xFF000000 | config.palette().colorAt((float) (0.5 + 0.5 * Math.sin(seconds)), seconds);
+				default -> 0xFF000000 | tint.rgb;
+			};
+			Draw.circle(c, tx + 9, ty + th / 2f, 4.5f, swatch);
+			String name = Draw.ellipsize(c, host.tr(tint.translationKey()), UI, tw - 22);
+			c.text(name, UI, tx + 17, ty + 7, selected ? Theme.TEXT : Theme.MUTED, false);
+			if (selected) {
+				Draw.roundOutline(c, tx, ty, tx + tw, ty + th, 5, accent);
+			}
+			contentHit(tx, ty, tx + tw, ty + th, () -> {
+				config.armorTint = tint;
+				host.settingsChanged();
+			});
+		}
+		y += ((tints.length + cols - 1) / cols) * (th + gap) + 2;
+		y = rowToggle(c, "armorGlow", "artlyrics.option.armor_glow", y, config.armorGlow, v -> config.armorGlow = v);
+		y = rowToggle(c, "armorShimmer", "artlyrics.option.armor_shimmer", y, config.armorShimmer, v -> config.armorShimmer = v);
+		y = rowToggle(c, "armorMusic", "artlyrics.option.armor_music", y, config.armorMusic, v -> config.armorMusic = v);
+		y = rowToggle(c, "armorEveryone", "artlyrics.option.armor_everyone", y, config.armorEveryone, v -> config.armorEveryone = v);
+		return y;
+	}
+
+	private int pageBoost(Canvas c, int y) {
+		ArtlyricsConfig config = host.config();
+		ArtlyricsConfig.Boost[] modes = ArtlyricsConfig.Boost.values();
+		y = rowSelector(c, "boost", "artlyrics.option.boost", y, config.fpsBoost.ordinal(),
+				labels(modes, ArtlyricsConfig.Boost::translationKey), i -> config.fpsBoost = modes[i]);
+		y = section(c, "artlyrics.ui.section.boost_what", y + 2);
+		y = rowToggle(c, "boostParticles", "artlyrics.option.boost_particles", y, config.boostParticles, v -> config.boostParticles = v);
+		y = rowToggle(c, "boostShadows", "artlyrics.option.boost_shadows", y, config.boostShadows, v -> config.boostShadows = v);
+		y = rowToggle(c, "boostClouds", "artlyrics.option.boost_clouds", y, config.boostClouds, v -> config.boostClouds = v);
+		y = rowToggle(c, "boostArtlyrics", "artlyrics.option.boost_artlyrics", y, config.boostArtlyrics, v -> config.boostArtlyrics = v);
+		return y;
+	}
+
+	private int pageClearView(Canvas c, int y) {
+		ArtlyricsConfig config = host.config();
+		y = rowSlider(c, "fireLower", "artlyrics.option.fire_lower", y, config.fireLower, 0f, 1f,
+				config.fireLower <= 0.001f ? host.tr("artlyrics.ui.off") : Math.round(config.fireLower * 100) + "%",
+				v -> config.fireLower = round(v, 0.05f));
+		y = rowSlider(c, "shieldSize", "artlyrics.option.shield_size", y, config.shieldSize, 0.4f, 1f,
+				Math.round(config.shieldSize * 100) + "%", v -> config.shieldSize = round(v, 0.05f));
+		y = rowSlider(c, "totemSize", "artlyrics.option.totem_size", y, config.totemSize, 0.2f, 1f,
+				Math.round(config.totemSize * 100) + "%", v -> config.totemSize = round(v, 0.05f));
+		float shake = host.hurtShake();
+		y = rowSlider(c, "hurtShake", "artlyrics.option.hurt_shake", y, shake, 0f, 1f,
+				Math.round(shake * 100) + "%", v -> host.setHurtShake(round(v, 0.05f)));
 		return y;
 	}
 
@@ -1885,6 +2088,17 @@ public final class SettingsUi {
 		return Math.round(v / step) * step;
 	}
 
+	/** The HUD piece under (x, y) in the layout editor, or null. */
+	private ArtlyricsConfig.@Nullable Widget widgetAt(double x, double y) {
+		for (ArtlyricsConfig.Widget widget : ArtlyricsConfig.Widget.values()) {
+			int[] b = widgetBoxes[widget.ordinal()];
+			if (b[2] > 0 && x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]) {
+				return widget;
+			}
+		}
+		return null;
+	}
+
 	public boolean mouseClicked(double x, double y, int button) {
 		if (button != 0) {
 			return false;
@@ -1897,7 +2111,13 @@ public final class SettingsUi {
 					return true;
 				}
 			}
-			if (x >= hoverBox[0] && x < hoverBox[0] + hoverBox[2] && y >= hoverBox[1] && y < hoverBox[1] + hoverBox[3]) {
+			ArtlyricsConfig.Widget overWidget = widgetAt(x, y);
+			if (overWidget != null) {
+				int[] box = widgetBoxes[overWidget.ordinal()];
+				layoutDrag = 10 + overWidget.ordinal();
+				dragDx = x - box[0];
+				dragDy = y - box[1];
+			} else if (x >= hoverBox[0] && x < hoverBox[0] + hoverBox[2] && y >= hoverBox[1] && y < hoverBox[1] + hoverBox[3]) {
 				layoutDrag = 2;
 				dragDx = x - (hoverBox[0] + hoverBox[2] / 2.0);
 				dragDy = y - (hoverBox[1] + hoverBox[3] / 2.0);
@@ -1952,7 +2172,11 @@ public final class SettingsUi {
 	public boolean mouseScrolled(double x, double y, double amount) {
 		if (layoutMode) {
 			ArtlyricsConfig config = host.config();
-			if (x >= hoverBox[0] && x < hoverBox[0] + hoverBox[2] && y >= hoverBox[1] && y < hoverBox[1] + hoverBox[3]) {
+			ArtlyricsConfig.Widget overWidget = widgetAt(x, y);
+			if (overWidget != null) {
+				ArtlyricsConfig.Spot spot = config.spot(overWidget);
+				spot.scale = Math.max(0.5f, Math.min(2f, Math.round((spot.scale + (float) amount * 0.05f) * 20f) / 20f));
+			} else if (x >= hoverBox[0] && x < hoverBox[0] + hoverBox[2] && y >= hoverBox[1] && y < hoverBox[1] + hoverBox[3]) {
 				config.size = Math.max(0.5f, Math.min(2.5f, Math.round((config.size + (float) amount * 0.05f) * 20f) / 20f));
 			} else if (cardBox[2] > 0 && x >= cardBox[0] && x < cardBox[0] + cardBox[2] && y >= cardBox[1] && y < cardBox[1] + cardBox[3]) {
 				config.cardScale = Math.max(0.6f, Math.min(1.6f, Math.round((config.cardScale + (float) amount * 0.05f) * 20f) / 20f));

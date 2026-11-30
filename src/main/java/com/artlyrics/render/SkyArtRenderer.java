@@ -75,14 +75,17 @@ public final class SkyArtRenderer {
 			return;
 		}
 		float daylight = 1f - SkyTheme.nightAmount(Mc.dayTime(mc.level));
-		SkyGpu.drawWorld((float) time, config.sky.ordinal(), shown * config.skyIntensity, config.skyStars, daylight, config.skyDetail.ordinal());
+		long now = System.nanoTime();
+		// The FPS boost draws the sky with less detail; fight mode dims it.
+		int detail = mod.lightEffects(now) ? ArtlyricsConfig.SkyDetail.LOW.ordinal() : config.skyDetail.ordinal();
+		SkyGpu.drawWorld((float) time, config.sky.ordinal(), shown * config.skyIntensity * mod.skyStrength(now), config.skyStars, daylight, detail);
 	}
 
 	/** The simpler sky for computers without the shader; called with the lyrics. */
 	public void render(PoseStack poseStack, Mc.WorldOut buffers) {
 		Artlyrics mod = Artlyrics.get();
 		Minecraft mc = Minecraft.getInstance();
-		if (mod == null || mc.level == null || gpu) {
+		if (mod == null || mc.level == null || gpu || mod.lightEffects(System.nanoTime())) {
 			return;
 		}
 		ArtlyricsConfig config = mod.config();

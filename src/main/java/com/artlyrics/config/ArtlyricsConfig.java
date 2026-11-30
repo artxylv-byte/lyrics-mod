@@ -42,7 +42,15 @@ public final class ArtlyricsConfig {
 		/** Bright tubes of colored light. */
 		NEON,
 		/** Just the words, softened, with a faint light. */
-		CLEAN;
+		CLEAN,
+		/** Burning letters: flames lick up from them and sparks drift off. */
+		EMBER,
+		/** Letters of ice with frosted rims and glinting crystals. */
+		FROST,
+		/** Flowing bands of northern light, with curtains rising from the words. */
+		AURORA,
+		/** A broken screen in the sky: split colors and jumping slices. */
+		GLITCH;
 
 		public String translationKey() {
 			return "artlyrics.sky_look." + name().toLowerCase(Locale.ROOT);
@@ -140,10 +148,112 @@ public final class ArtlyricsConfig {
 		/** "Compact": small cover, title, artist, progress and the lyric line. */
 		COMPACT,
 		/** "Expanded": a big player with a record and moving bars, and the lyrics before and after the line. */
-		PLAYER;
+		PLAYER,
+		/** A cassette tape: the title on its label, reels that turn and wind the tape across as the song plays. */
+		TAPE,
+		/** An instant photo: the cover as the picture and the title and lyrics handwritten underneath. */
+		POLAROID,
+		/** A glowing neon sign in the song's colors, buzzing faintly. */
+		NEON,
+		/** A slim card with the song's waveform, lit up to where the song is and bouncing with the words. */
+		WAVE;
 
 		public String translationKey() {
 			return "artlyrics.card_style." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** Whether skywriting follows you when you turn away from it. */
+	public enum SkyFollow {
+		/** Lines stay where they were written. */
+		OFF,
+		/** Lines stay put while you look around near them and glide after you when you turn away. */
+		SOFT,
+		/** Lines always drift back in front of you. */
+		ALWAYS;
+
+		public String translationKey() {
+			return "artlyrics.sky_follow." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** Whose hits make the lyrics fall apart. */
+	public enum HitFall {
+		OFF, PLAYERS, ANYONE;
+
+		public String translationKey() {
+			return "artlyrics.hit_fall." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** Designs of the armor display. */
+	public enum ArmorHudStyle {
+		/** A card with a bar and percentage for each piece. */
+		CARD,
+		/** A pill with the pieces side by side and a thin bar under each. */
+		STRIP,
+		/** Each piece in a ring that empties as it wears out. */
+		RINGS,
+		/** Just the items with what's left next to them. */
+		MINIMAL;
+
+		public String translationKey() {
+			return "artlyrics.armor_style." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** Color laid over the armor you wear. */
+	public enum ArmorTint {
+		NONE(0), SONG(0), AMETHYST(0xB98CFF), ROSE(0xFF8FB8), OCEAN(0x6FC3FF), MINT(0x7DFFC4), GOLD(0xFFD36B),
+		EMBER(0xFF7A45), FROST(0xD8F3FF);
+
+		public final int rgb;
+
+		ArmorTint(int rgb) {
+			this.rgb = rgb;
+		}
+
+		public String translationKey() {
+			return "artlyrics.armor_tint." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** When the FPS boost is on. */
+	public enum Boost {
+		OFF, FIGHTS, ALWAYS;
+
+		public String translationKey() {
+			return "artlyrics.boost." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** Pieces of the HUD that can be placed with the layout editor (besides the song card and hover lyrics). */
+	public enum Widget {
+		ARMOR, STATS, KEYS, POTIONS;
+
+		public String translationKey() {
+			return "artlyrics.widget." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** Where a HUD piece sits: x and y from 0 (left / top edge) to 1 (right / bottom edge), and its size. */
+	public static final class Spot {
+		public float x;
+		public float y;
+		public float scale = 1f;
+
+		public Spot() {
+		}
+
+		public Spot(float x, float y) {
+			this.x = x;
+			this.y = y;
+		}
+
+		void sanitize(Spot fallback) {
+			x = clamp(x, 0f, 1f, fallback.x);
+			y = clamp(y, 0f, 1f, fallback.y);
+			scale = clamp(scale, 0.5f, 2f, 1f);
 		}
 	}
 
@@ -212,6 +322,10 @@ public final class ArtlyricsConfig {
 	public float hoverSide = 0f;
 	/** How quickly hovering lines catch up with your view. */
 	public float followSpeed = 7f;
+	/** Skywriting glides after you when you turn away, so it doesn't end up behind you. */
+	public SkyFollow skyFollow = SkyFollow.SOFT;
+	/** Hitting someone knocks the letters of the line out of the sky. */
+	public HitFall hitFall = HitFall.ANYONE;
 
 	// --- Song card ----------------------------------------------------------------------------------------
 	public boolean songCard = true;
@@ -237,6 +351,63 @@ public final class ArtlyricsConfig {
 	public boolean coverAnimate = true;
 	/** Look covers up online (iTunes search) when the player doesn't share one. */
 	public boolean coverOnline = true;
+
+	// --- Armor --------------------------------------------------------------------------------------------------
+	/** Shows your armor and how worn it is. */
+	public boolean armorHud = false;
+	public ArmorHudStyle armorStyle = ArmorHudStyle.CARD;
+	/** Also show the items in your hands. */
+	public boolean armorHands = true;
+	public Spot armorSpot = new Spot(0.995f, 0.93f);
+	/** A color over the armor you wear (only you see it). */
+	public ArmorTint armorTint = ArmorTint.NONE;
+	/** Your armor lights up as if in full light. */
+	public boolean armorGlow = false;
+	/** Your armor shimmers like enchanted armor. */
+	public boolean armorShimmer = false;
+	/** Your armor pulses with the words of the song. */
+	public boolean armorMusic = false;
+	/** Apply the armor look to other players too (only on your screen). */
+	public boolean armorEveryone = false;
+
+	// --- PvP ------------------------------------------------------------------------------------------------
+	public Boost fpsBoost = Boost.OFF;
+	/** What the boost turns down: Minecraft's particles, entity shadows and clouds, and Artlyrics' own effects. */
+	public boolean boostParticles = true;
+	public boolean boostShadows = true;
+	public boolean boostClouds = true;
+	public boolean boostArtlyrics = true;
+	/** FPS, clicks per second and ping. */
+	public boolean statsHud = false;
+	public boolean statsFps = true;
+	public boolean statsCps = true;
+	public boolean statsPing = true;
+	public Spot statsSpot = new Spot(0.99f, 0.01f);
+	/** Movement keys and mouse buttons, lighting up as they're pressed. */
+	public boolean keysHud = false;
+	public Spot keysSpot = new Spot(0.01f, 0.42f);
+	/** Active potion effects with the time they have left. */
+	public boolean potionHud = false;
+	public Spot potionSpot = new Spot(0.995f, 0.1f);
+	/** How far the fire on screen is lowered when you burn (0 = Minecraft's, 1 = lowest). */
+	public float fireLower = 0f;
+	/** Size of the shield and totem in your hand. */
+	public float shieldSize = 1f;
+	/** Size of the totem that pops up when it saves you. */
+	public float totemSize = 1f;
+	/** In a fight the lyrics move out of the way and the sky dims. */
+	public boolean fightMode = false;
+	/** A fight lasts this long after the last hit given or taken. */
+	public float fightSeconds = 6f;
+	/** Minecraft settings to put back after a boost; set while the boost is on. */
+	public BoostSaved boostSaved;
+
+	/** Minecraft's own settings from before the FPS boost changed them. */
+	public static final class BoostSaved {
+		public String particles;
+		public boolean shadows;
+		public String clouds;
+	}
 
 	// --- Music ----------------------------------------------------------------------------------------------
 	/** When several players are active, prefer the one whose name contains this ("" = any). */
@@ -410,6 +581,23 @@ public final class ArtlyricsConfig {
 		cardX = clamp(cardX, 0f, 1f, d.cardX);
 		cardY = clamp(cardY, 0f, 1f, d.cardY);
 		followSpeed = clamp(followSpeed, 1f, 20f, d.followSpeed);
+		if (skyFollow == null) skyFollow = d.skyFollow;
+		if (hitFall == null) hitFall = d.hitFall;
+		if (armorStyle == null) armorStyle = d.armorStyle;
+		if (armorTint == null) armorTint = d.armorTint;
+		if (fpsBoost == null) fpsBoost = d.fpsBoost;
+		if (armorSpot == null) armorSpot = d.armorSpot;
+		if (statsSpot == null) statsSpot = d.statsSpot;
+		if (keysSpot == null) keysSpot = d.keysSpot;
+		if (potionSpot == null) potionSpot = d.potionSpot;
+		armorSpot.sanitize(d.armorSpot);
+		statsSpot.sanitize(d.statsSpot);
+		keysSpot.sanitize(d.keysSpot);
+		potionSpot.sanitize(d.potionSpot);
+		fireLower = clamp(fireLower, 0f, 1f, d.fireLower);
+		shieldSize = clamp(shieldSize, 0.4f, 1f, d.shieldSize);
+		totemSize = clamp(totemSize, 0.2f, 1f, d.totemSize);
+		fightSeconds = clamp(fightSeconds, 2f, 20f, d.fightSeconds);
 		cardScale = clamp(cardScale, 0.6f, 1.6f, d.cardScale);
 		cardOpacity = clamp(cardOpacity, 0.2f, 1f, d.cardOpacity);
 		previewOpacity = clamp(previewOpacity, 0.15f, 0.8f, d.previewOpacity);
@@ -434,6 +622,25 @@ public final class ArtlyricsConfig {
 		} catch (IOException e) {
 			LOGGER.warn("[Artlyrics] Couldn't save {}", path, e);
 		}
+	}
+
+	/** Where a HUD piece is placed. */
+	public Spot spot(Widget widget) {
+		return switch (widget) {
+			case ARMOR -> armorSpot;
+			case STATS -> statsSpot;
+			case KEYS -> keysSpot;
+			case POTIONS -> potionSpot;
+		};
+	}
+
+	public boolean shows(Widget widget) {
+		return switch (widget) {
+			case ARMOR -> armorHud;
+			case STATS -> statsHud;
+			case KEYS -> keysHud;
+			case POTIONS -> potionHud;
+		};
 	}
 
 	private static float clamp(float v, float min, float max, float fallback) {

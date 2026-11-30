@@ -56,6 +56,16 @@ public final class SkyLyricsRenderer {
 	private static final float SKY_RADIANS_PER_PX = 0.0072f;
 	private static final float HOVER_RADIANS_PER_PX = 0.0068f;
 
+	/**
+	 * With "soft" follow, a line stays put while it's within this many degrees of where you look, and glides after you
+	 * when you turn further.
+	 */
+	private static final float SOFT_LEASH_DEG = 22f;
+	/** How long the letters of a line knocked down by a hit take to fall away, and when the line starts coming back. */
+	private static final float FALL_S = 1.6f;
+	private static final float REFORM_AT_S = 0.85f;
+	private static final float REFORM_S = 0.55f;
+
 	private static final int[][] RING_1 = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
 	private static final float[][] RING_2 = {{-2, 0}, {2, 0}, {0, -2}, {0, 2}, {-1.4f, -1.4f}, {1.4f, -1.4f}, {-1.4f, 1.4f}, {1.4f, 1.4f}};
 
@@ -69,13 +79,28 @@ public final class SkyLyricsRenderer {
 	private boolean hasFrame;
 	/** Whether this frame's skywriting was already drawn into the sky. */
 	private boolean drawnInSky;
+	/** Hits already handled (see {@link com.artlyrics.pvp.Combat#falls}). */
+	private int seenFalls;
+	/** How far into a fight we are, this frame (0..1). */
+	private float fight;
+	/** The FPS boost is turning Artlyrics' own effects down. */
+	private boolean lightEffects;
 
 	private static final class ShownLine {
 		final Lyrics lyrics;
 		final int index;
 		final LyricLine line;
-		final float anchorYaw;
+		/** Where the line sits; it moves when it follows your view. */
+		float anchorYaw;
+		float yawVel;
+		/** The line's little offset from straight ahead, kept while it follows you. */
+		final float jitterYaw;
 		final float anchorElev;
+		/** When a hit knocked the line's letters down (0 = not falling), and what scatters them. */
+		long fallNanos;
+		int fallSeed;
+		/** Song time when the hit came: only the words showing then fall. */
+		long fallTimeMs;
 		long exitStartNanos;
 		LineLayout layout;
 		ArtlyricsConfig.DisplayMode layoutMode;
@@ -83,11 +108,12 @@ public final class SkyLyricsRenderer {
 		LineLayout previewLayout;
 		int previewIndex = -1;
 
-		ShownLine(Lyrics lyrics, int index, LyricLine line, float anchorYaw, float anchorElev) {
+		ShownLine(Lyrics lyrics, int index, LyricLine line, float anchorYaw, float jitterYaw, float anchorElev) {
 			this.lyrics = lyrics;
 			this.index = index;
 			this.line = line;
 			this.anchorYaw = anchorYaw;
+			this.jitterYaw = jitterYaw;
 			this.anchorElev = anchorElev;
 		}
 
@@ -176,6 +202,16 @@ public final class SkyLyricsRenderer {
 
 		long timeMs = mod.lyricsTimeMs();
 		updateShownLines(mod, config, camera, timeMs, now);
+		int falls = mod.combat().falls();
+		if (falls != seenFalls) {
+			seenFalls = falls;
+			knockDown(now, timeMs);
+		}
+		fight = config.fightMode ? mod.combat().fightAmount(config, now) : 0f;
+		lightEffects = mod.lightEffects(now);
+		if (config.displayMode == ArtlyricsConfig.DisplayMode.SKYWRITING) {
+			followView(camera, dt, config);
+		}
 		if (shown.isEmpty()) {
 			return;
 		}
@@ -231,6 +267,43 @@ public final class SkyLyricsRenderer {
 		}
 	}
 
+	/**
+	 * Skywriting stays where it was written while you look around near it; when you turn away (running around, say)
+	 * it glides after your view, so it doesn't end up behind you.
+	 */
+	private void followView(Camera camera, float dt, ArtlyricsConfig config) {
+		if (config.skyFollow == ArtlyricsConfig.SkyFollow.OFF || dt <= 0f) {
+			return;
+		}
+		boolean always = config.skyFollow == ArtlyricsConfig.SkyFollow.ALWAYS;
+		float leash = always ? 0f : SOFT_LEASH_DEG;
+		// The same critically damped spring as hover mode, slower: lines drift after you rather than chase you.
+		float omega = always ? 2.4f : 3.2f;
+		float view = Mc.cameraYaw(camera);
+		for (ShownLine s : shown) {
+			float remaining = dt;
+			while (remaining > 1e-5f) {
+				float h = Math.min(remaining, 1f / 120f);
+				remaining -= h;
+				float d = Mth.wrapDegrees(view + s.jitterYaw - s.anchorYaw);
+				float excess = Math.abs(d) > leash ? d - Math.copySign(leash, d) : 0f;
+				s.yawVel += (omega * omega * excess - 2f * omega * s.yawVel) * h;
+				s.anchorYaw += s.yawVel * h;
+			}
+		}
+	}
+
+	/** A hit: the letters of the lines being shown fall out of the sky, and the lines build up again after. */
+	private void knockDown(long now, long timeMs) {
+		for (ShownLine s : shown) {
+			if (!s.leaving()) {
+				s.fallNanos = now;
+				s.fallSeed++;
+				s.fallTimeMs = timeMs;
+			}
+		}
+	}
+
 	private void updateShownLines(Artlyrics mod, ArtlyricsConfig config, Camera camera, long timeMs, long now) {
 		Lyrics lyrics = mod.lyrics().lyrics();
 		NowPlaying track = mod.tracker().track();
@@ -268,7 +341,7 @@ public final class SkyLyricsRenderer {
 				jitterYaw = ((index * 37) % 17 - 8) * 0.9f;
 				jitterElev = ((index * 53) % 9 - 4) * 0.7f;
 			}
-			shown.add(new ShownLine(lyrics, index, line, Mc.cameraYaw(camera) + jitterYaw, config.skyHeight + jitterElev));
+			shown.add(new ShownLine(lyrics, index, line, Mc.cameraYaw(camera) + jitterYaw, jitterYaw, config.skyHeight + jitterElev));
 		}
 
 		long exitNanos = (long) (EXIT_NANOS / config.animationSpeed);
@@ -329,9 +402,12 @@ public final class SkyLyricsRenderer {
 			lift -= (1f - enter) * heightDeg * 0.6f;
 		}
 
+		// Fight mode: the lines rise out of the way.
+		float fightLift = fight * (sky ? 16f : 11f);
+
 		f.sky = sky;
 		f.yaw = sky ? shownLine.anchorYaw : hoverYaw;
-		f.elev = (sky ? shownLine.anchorElev : hoverElev) + drift + lift;
+		f.elev = (sky ? shownLine.anchorElev : hoverElev) + drift + lift + fightLift;
 		f.distance = sky ? skyDistance(config) : config.hoverDistance;
 		f.bendPx = config.arc ? (sky ? 16f : 8f) * config.arcAmount : 0f;
 		f.effect = config.textEffect;
@@ -342,13 +418,27 @@ public final class SkyLyricsRenderer {
 		int n = words.size();
 		Palette palette = config.palette();
 		LineLayout layout = shownLine.layout;
-		float baseAlpha = exit * config.opacity;
+		float baseAlpha = exit * config.opacity * (1f - 0.55f * fight);
 		f.accentRgb = palette.accent();
+
+		// Knocked down by a hit: the letters fall away, then the line fades back in.
+		if (shownLine.fallNanos != 0) {
+			float t = (now - shownLine.fallNanos) / 1e9f;
+			if (t >= FALL_S) {
+				shownLine.fallNanos = 0;
+			} else {
+				drawFallingLetters(shownLine, config, f, t, baseAlpha, palette, seconds, lineScale);
+				baseAlpha *= Easing.inOutSine(Easing.clamp01((t - REFORM_AT_S) / REFORM_S));
+				if (baseAlpha <= 0.01f) {
+					return;
+				}
+			}
+		}
 
 		if (newest && config.nextLinePreview) {
 			drawPreview(shownLine, config, revision, f, timeMs, baseAlpha, palette, seconds);
 		}
-		if (newest && config.holidayDecorations && config.activeHoliday != null) {
+		if (newest && config.holidayDecorations && config.activeHoliday != null && !lightEffects) {
 			drawDecorations(config.activeHoliday, layout, f, baseAlpha, seconds);
 		}
 
@@ -434,6 +524,66 @@ public final class SkyLyricsRenderer {
 				}
 			}
 		}
+	}
+
+	/**
+	 * The letters of a line knocked down by a hit: they burst apart, tumble and fall out of the sky, fading as they
+	 * go. Every letter starts exactly where it was.
+	 */
+	private void drawFallingLetters(ShownLine s, ArtlyricsConfig config, Frame f, float t, float alpha, Palette palette, double seconds,
+									float lineScale) {
+		// Words that weren't showing yet stay out of it (Sweep shows the whole line from the start).
+		boolean all = config.wholeLine || config.animation == ArtlyricsConfig.Animation.SWEEP;
+		float fade = 1f - Easing.inOutSine(Easing.clamp01((t - 0.3f) / (FALL_S - 0.3f)));
+		if (fade * alpha <= 0.01f) {
+			return;
+		}
+		// A quick flash of white on the hit.
+		float flash = 1f - Easing.clamp01(t / 0.2f);
+		LineLayout layout = s.layout;
+		int n = s.line.words().size();
+		int letterIndex = 0;
+		for (LineLayout.WordBox box : layout.words) {
+			if (!all && s.fallTimeMs + LEAD_MS < s.line.words().get(box.index()).startMs()) {
+				letterIndex += box.letters().length;
+				continue;
+			}
+			int base = palette.colorAt(n > 1 ? box.index() / (float) (n - 1) : 0.5f, seconds);
+			int rgb = Palette.lerpRgb(base, 0xFFFFFF, 0.65f * flash);
+			Component[] letters = box.letters();
+			float[] xs = box.letterX();
+			float u = Mth.clamp(box.xCenter() / box.rowHalfWidth(), -1f, 1f);
+			float arcPx = f.bendPx * (1f - u * u);
+			for (int i = 0; i < letters.length; i++, letterIndex++) {
+				float letterW = (i + 1 < xs.length ? xs[i + 1] : box.width()) - xs[i];
+				float x0 = box.xCenter() - box.width() / 2f + xs[i] + letterW / 2f;
+				float y0 = box.y() - arcPx;
+				int seed = s.fallSeed * 7919 + letterIndex * 104_729 + s.index * 31;
+				// Out from the middle of the line and a little up, then gravity takes over. Font y points down.
+				float vx = (rand(seed, 0) - 0.5f) * 80f + x0 * 0.6f;
+				float vy = -(30f + rand(seed, 1) * 70f);
+				float dx = vx * t;
+				float dy = vy * t + 0.5f * 340f * t * t;
+				float spin = (rand(seed, 2) - 0.5f) * 10f * t;
+				float scale = lineScale * (1f - 0.3f * Easing.clamp01(t / FALL_S));
+				Matrix4f matrix = SkyGeometry.wordMatrix(f.poseStack.last().pose(), f.yaw, f.elev, f.distance, 0f, f.distance * f.radPerPx)
+						.translate(x0 + dx, y0 + dy, rand(seed, 3) * 0.4f)
+						.rotateZ(spin)
+						.scale(scale, scale, 1f);
+				emit(f, letters[i], -letterW / 2f, -4.5f, matrix, alpha * fade, rgb);
+			}
+		}
+	}
+
+	/** A repeatable random number in [0, 1) for {@code seed} and {@code k}. */
+	private static float rand(int seed, int k) {
+		int h = seed * 0x9E3779B1 + k * 0x85EBCA77;
+		h ^= h >>> 15;
+		h *= 0x2C1B3C6D;
+		h ^= h >>> 12;
+		h *= 0x297A2D39;
+		h ^= h >>> 15;
+		return (h >>> 8) / (float) (1 << 24);
 	}
 
 	/** Rise: letters float up into place one after another. */
@@ -568,9 +718,11 @@ public final class SkyLyricsRenderer {
 			matrix.rotateZ(-(float) Math.atan(slope) * 0.8f);
 		}
 		matrix.scale(scale, scale, 1f);
+		emit(f, text, -box.width() / 2f + dx, -4.5f + risePx / scale, matrix, alpha, rgb);
+	}
 
-		float x = -box.width() / 2f + dx;
-		float y = -4.5f + risePx / scale;
+	/** Draws {@code text} at (x, y) in {@code matrix}'s space with the chosen effect (glow, outline, shadow). */
+	private void emit(Frame f, Component text, float x, float y, Matrix4f matrix, float alpha, int rgb) {
 		int argb = ARGB.color(alpha, rgb);
 		boolean seeThrough = !f.sky;
 		WorldText out = f.out;

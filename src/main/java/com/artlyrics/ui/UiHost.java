@@ -110,6 +110,24 @@ public interface UiHost {
 	}
 
 	/** Translates a language key. */
+	/** Made-up armor, keys and effects for the HUD previews (with real items in the game). */
+	default HudData hudSample(long now) {
+		return HudData.sample(now, id -> null);
+	}
+
+	/** How visible the song card is on the HUD now: fight mode fades it (1 = normal). */
+	default float hudFade() {
+		return 1f;
+	}
+
+	/** How much the camera shakes when you're hurt (Minecraft's "damage tilt"), 0..1. */
+	default float hurtShake() {
+		return 1f;
+	}
+
+	default void setHurtShake(float value) {
+	}
+
 	String tr(String key);
 
 	void close();

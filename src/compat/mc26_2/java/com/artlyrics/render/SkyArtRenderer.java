@@ -63,7 +63,10 @@ public final class SkyArtRenderer {
 			return;
 		}
 		float daylight = 1f - SkyTheme.nightAmount(Mc.dayTime(mc.level));
-		SkyGpu.drawWorld((float) time, config.sky.ordinal(), shown * config.skyIntensity, config.skyStars, daylight, config.skyDetail.ordinal());
+		long now = System.nanoTime();
+		// The FPS boost draws the sky with less detail; fight mode dims it.
+		int detail = mod.lightEffects(now) ? ArtlyricsConfig.SkyDetail.LOW.ordinal() : config.skyDetail.ordinal();
+		SkyGpu.drawWorld((float) time, config.sky.ordinal(), shown * config.skyIntensity * mod.skyStrength(now), config.skyStars, daylight, detail);
 	}
 
 	/** Nothing to do in 26.2: the GPU draws the sky in {@link #renderSkyStage}. */

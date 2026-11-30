@@ -39,6 +39,19 @@ public interface Canvas {
 		return false;
 	}
 
+	/**
+	 * Draws an item (a Minecraft {@code ItemStack}), 16x16 with its top-left at (x, y). Returns false where items
+	 * can't be drawn (tests), so the caller can draw something in its place.
+	 */
+	default boolean item(Object stack, int x, int y) {
+		return false;
+	}
+
+	/** Draws a sprite from Minecraft's own GUI sprites, e.g. {@code "mob_effect/speed"}. Returns false if it can't. */
+	default boolean vanillaSprite(String path, int x, int y, int w, int h, int argb) {
+		return false;
+	}
+
 	void push();
 
 	void translate(float x, float y);

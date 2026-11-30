@@ -13,7 +13,13 @@ lyrics drawn in the world around you.
   drifts upward. The words are laid into the sky itself by your graphics card, so hills, trees and clouds pass in
   front of them and they sink into the haze near the horizon. Pick a **Sky look**: *Starlight* (letters made of
   light that glow and twinkle), *Smoke* (puffy trails like an aeroplane's skywriting, curling in the wind),
-  *Neon* (bright tubes of colored light) or *Clean* (just the words, softly lit).
+  *Neon* (bright tubes of colored light), *Clean* (just the words, softly lit), *Ember* (flames lick up from the
+  letters and sparks drift off), *Frost* (letters of ice with frosted rims and glinting crystals), *Aurora* (northern
+  lights flowing through the words, with curtains rising from them) or *Glitch* (split colors and jumping slices).
+  When you turn away (running around, say) the lines glide after you instead of staying behind you; set **Follow you**
+  on the Placement page to *Stay put* to keep them where they were written, or *Always* to keep them in front of you.
+- **Falling lyrics**: hit someone and the letters of the line are knocked out of the sky. They tumble and fall,
+  then the line builds up again. Players only, or players and mobs (Fights page).
 - **Hover**: lines hang just above your crosshair and trail a little behind as you turn. Nothing covers them.
 - **Smooth text**: sixteen bundled fonts (Soft, Bold, Script, Fancy, Handwritten, Deco, Bubbly, Typewriter,
   Rounded, Brush, Retro, Arcade, Poster, Classic, Elegant, Notes) rendered at high resolution, plus Minecraft's own
@@ -22,24 +28,49 @@ lyrics drawn in the world around you.
   glides through each word as it's sung) and *Spotlight*,
   with adjustable speed, how long lines linger and how they leave (float away, fade or shrink).
 - **Looks**: one-click combinations of font, palette, effect, animation and sky look (Starlight, Petal, Neon,
-  Campfire, Notebook, Tide, Postcard, Ballroom, Blocky, and Daydream: white pixel capitals curving gently across the
-  sky).
+  Campfire, Notebook, Tide, Postcard, Ballroom, Blocky, Daydream: white pixel capitals curving gently across the
+  sky, Bonfire, Frostbite, Northern and Glitch).
 - **Palettes** named after Minecraft materials (Amethyst, Cherry, Ember, Prismarine, Honey, Moss, Quartz, Redstone,
   Lapis, Emerald, Diamond, Copper, Crimson, Warped, Sculk, End, Snow, Sunset), the shifting Aurora, a flowing
   Rainbow, or your own colors.
 - **Menu themes**: Dark, Light, Midnight, Glass (see-through), Ocean, Forest and Sakura, for the settings and the
   song card.
-- **Song card** in three sizes, in the corner you pick, at the size and opacity you like:
+- **Song card** in seven designs, in the corner you pick, at the size and opacity you like:
   - **Mini**: a slim pill with the cover and the line being sung; the current word sits in a soft highlight that
     glides from word to word, and little bars bounce along.
   - **Compact**: cover, title, artist, progress and the current line.
   - **Expanded**: a big player with a record that slides out from behind the cover and spins, bars that bounce with
     the sung words, and the lyrics around the current line (the one before and the next ones), gliding up as the
     song goes on.
-  Animated covers (GIF) play on the card. A key (unbound at first) switches between the sizes.
+  - **Tape**: a cassette with the title on its label and reels that turn, winding the tape across as the song plays.
+  - **Photo**: an instant photo with the cover as the picture and the title and lyrics handwritten underneath.
+  - **Neon**: a glowing neon sign in the song's colors, buzzing and now and then flickering.
+  - **Wave**: a slim card with the song's waveform, lit up to where the song is and bouncing with the words.
+  Animated covers (GIF) play on the card. A key (unbound at first) switches between the designs.
 - **Skies**: eighteen animated skies drawn by your graphics card (see below), with live previews, only at night
   if you like.
 - **Demo song**: a short built-in song so you can try every look without playing music.
+
+## PvP
+
+The **PvP** tab in the menu has what helps in a fight. Everything is client-side and only changes what you see.
+
+- **Armor display**: your armor (and what's in your hands) with how worn each piece is, in four designs: *Card*
+  (a bar and percentage for each piece), *Strip* (side by side in a pill), *Rings* (each piece in a ring that empties
+  as it wears out) and *Minimal* (just the items and what's left). Nearly broken pieces blink.
+- **Armor look**: a color over the armor you wear (Amethyst, Rose, Ocean, Mint, Gold, Ember, Frost or the song's
+  colors), a glow so it lights up even in the dark, the enchanted shimmer, and **Music armor**, which pulses with
+  every word of the song. Only you see it; it can apply to other players' armor too, on your screen.
+- **HUD**: FPS, clicks per second and ping; keystrokes (movement keys and mouse buttons light up as you press them,
+  with your clicks per second); and potion timers with the time each effect has left.
+- **FPS boost**: always or only in fights, turns Minecraft's particles to the minimum and entity shadows and clouds
+  off, and draws Artlyrics' own skies with less detail. Your settings are put back afterwards.
+- **Clear view**: lower the fire on screen when you burn, make the shield and totem in your hand smaller, shrink the
+  totem that pops up when it saves you, and set how much the view shakes when you're hit.
+- **Fight mode**: from your first hit (given or taken) until a few seconds after the last, the lyrics move up out of
+  the way and fade, the song card fades and the sky dims.
+
+Every HUD piece can be dragged anywhere and resized in the layout editor (the move button in the top bar).
 
 ## Where lyrics come from
 

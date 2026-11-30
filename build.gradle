@@ -47,6 +47,7 @@ fabricApi {
 sourceSets {
     main {
         java.srcDir "src/compat/${project.compat}/java"
+        resources.srcDir "src/compat/${project.compat}/resources"
     }
 }
 

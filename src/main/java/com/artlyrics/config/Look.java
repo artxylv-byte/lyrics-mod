@@ -14,7 +14,15 @@ public enum Look {
 	BALLROOM(ArtlyricsConfig.TextFont.FANCY, LyricStyle.HONEY, ArtlyricsConfig.TextEffect.GLOW, ArtlyricsConfig.Animation.FADE, ArtlyricsConfig.SkyLook.STARLIGHT),
 	BLOCKY(ArtlyricsConfig.TextFont.MINECRAFT, LyricStyle.MOSS, ArtlyricsConfig.TextEffect.SHADOW, ArtlyricsConfig.Animation.BLOOM, ArtlyricsConfig.SkyLook.CLEAN),
 	/** White pixel capitals that curve gently across the sky, like a daydream above the clouds. */
-	DAYDREAM(ArtlyricsConfig.TextFont.PIXEL, LyricStyle.SNOW, ArtlyricsConfig.TextEffect.SHADOW, ArtlyricsConfig.Animation.FADE, ArtlyricsConfig.SkyLook.CLEAN, true, true);
+	DAYDREAM(ArtlyricsConfig.TextFont.PIXEL, LyricStyle.SNOW, ArtlyricsConfig.TextEffect.SHADOW, ArtlyricsConfig.Animation.FADE, ArtlyricsConfig.SkyLook.CLEAN, true, true),
+	/** Big letters that catch fire in the sky. */
+	BONFIRE(ArtlyricsConfig.TextFont.POSTER, LyricStyle.EMBER, ArtlyricsConfig.TextEffect.GLOW, ArtlyricsConfig.Animation.RISE, ArtlyricsConfig.SkyLook.EMBER),
+	/** Thin, elegant letters of ice. */
+	FROSTBITE(ArtlyricsConfig.TextFont.ELEGANT, LyricStyle.DIAMOND, ArtlyricsConfig.TextEffect.GLOW, ArtlyricsConfig.Animation.FADE, ArtlyricsConfig.SkyLook.FROST),
+	/** Northern lights flowing through the words as they're sung. */
+	NORTHERN(ArtlyricsConfig.TextFont.ROUNDED, LyricStyle.AURORA, ArtlyricsConfig.TextEffect.GLOW, ArtlyricsConfig.Animation.SWEEP, ArtlyricsConfig.SkyLook.AURORA),
+	/** Arcade capitals on a glitching screen. */
+	GLITCH(ArtlyricsConfig.TextFont.ARCADE, LyricStyle.WARPED, ArtlyricsConfig.TextEffect.GLOW, ArtlyricsConfig.Animation.TYPEWRITER, ArtlyricsConfig.SkyLook.GLITCH, true, false);
 
 	public final ArtlyricsConfig.TextFont font;
 	public final LyricStyle style;

@@ -39,6 +39,12 @@ public final class Mc {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath(MOD_ID, path), element);
 	}
 
+	/** A HUD layer (under the chat) drawn with a {@link com.artlyrics.ui.Canvas}. */
+	public static void addCanvasHud(String path, java.util.function.Consumer<com.artlyrics.ui.Canvas> draw) {
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath(MOD_ID, path),
+				(graphics, delta) -> draw.accept(new com.artlyrics.ui.GuiCanvas(graphics, net.minecraft.client.Minecraft.getInstance().font)));
+	}
+
 	public static KeyMapping.Category keyCategory(String path) {
 		return KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, path));
 	}
@@ -56,6 +62,11 @@ public final class Mc {
 	/** Draws a GUI sprite from {@code assets/artlyrics/textures/gui/sprites/<path>.png}, tinted. */
 	public static void blitSprite(GuiGraphics graphics, String path, int x, int y, int width, int height, int argb) {
 		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(MOD_ID, path), x, y, width, height, argb);
+	}
+
+	/** Draws one of Minecraft's own GUI sprites, e.g. "mob_effect/speed". */
+	public static void blitVanillaSprite(GuiGraphics graphics, String path, int x, int y, int width, int height, int argb) {
+		graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace(path), x, y, width, height, argb);
 	}
 
 	/** Camera yaw in degrees (Minecraft's yRot). */

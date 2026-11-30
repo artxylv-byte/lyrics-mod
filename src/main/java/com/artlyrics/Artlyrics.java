@@ -35,6 +35,7 @@ public final class Artlyrics {
 	private final LyricsManager lyrics;
 	private final TimingOffsets songTiming;
 	private final CoverArt covers;
+	private final com.artlyrics.pvp.Combat combat = new com.artlyrics.pvp.Combat();
 	private Updater updater;
 	private SpotifyAccount spotify;
 	private String lastSongKey;
@@ -92,6 +93,21 @@ public final class Artlyrics {
 			spotify.songChanged();
 		}
 		lastSongKey = key;
+	}
+
+	/** Hits given and taken, for falling lyrics and fight mode. */
+	public com.artlyrics.pvp.Combat combat() {
+		return combat;
+	}
+
+	/** How strongly the animated sky shows now: fight mode dims it (1 = normal). */
+	public float skyStrength(long now) {
+		return config.fightMode ? 1f - 0.7f * combat.fightAmount(config, now) : 1f;
+	}
+
+	/** Whether Artlyrics' own effects are turned down now for the FPS boost. */
+	public boolean lightEffects(long now) {
+		return config.boostArtlyrics && com.artlyrics.pvp.FpsBoost.active(config, combat, now);
 	}
 
 	public CoverArt covers() {
@@ -181,6 +197,28 @@ public final class Artlyrics {
 			@Override
 			public float fovDegrees() {
 				return net.minecraft.client.Minecraft.getInstance().options.fov().get().floatValue();
+			}
+
+			@Override
+			public float hudFade() {
+				return config.fightMode ? 1f - 0.65f * combat.fightAmount(config, System.nanoTime()) : 1f;
+			}
+
+			@Override
+			public com.artlyrics.ui.HudData hudSample(long now) {
+				return com.artlyrics.render.PvpHud.sample(now);
+			}
+
+			@Override
+			public float hurtShake() {
+				return net.minecraft.client.Minecraft.getInstance().options.damageTiltStrength().get().floatValue();
+			}
+
+			@Override
+			public void setHurtShake(float value) {
+				net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+				mc.options.damageTiltStrength().set((double) Math.max(0f, Math.min(1f, value)));
+				mc.options.save();
 			}
 
 			@Override
