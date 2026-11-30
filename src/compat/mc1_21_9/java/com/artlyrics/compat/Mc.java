@@ -22,7 +22,7 @@ public final class Mc {
 	/** Called during the main world pass, after entities; positions are relative to the camera. */
 	@FunctionalInterface
 	public interface WorldRenderHook {
-		void render(PoseStack poseStack, MultiBufferSource buffers);
+		void render(PoseStack poseStack, WorldOut out);
 	}
 
 	private static WorldRenderHook worldHook;
@@ -52,7 +52,7 @@ public final class Mc {
 	/** Called by the mixin. */
 	public static void fireWorldRender(PoseStack poseStack, MultiBufferSource buffers) {
 		if (worldHook != null) {
-			worldHook.render(poseStack, buffers);
+			worldHook.render(poseStack, new WorldOut(buffers));
 		}
 	}
 
@@ -125,12 +125,79 @@ public final class Mc {
 	}
 
 	/** A buffer for flat, see-through colored shapes in the world (sky gradients, beams, petals). */
-	public static com.mojang.blaze3d.vertex.VertexConsumer flatBuffer(MultiBufferSource buffers) {
+	public static com.mojang.blaze3d.vertex.VertexConsumer flatBuffer(WorldOut out) {
+		MultiBufferSource buffers = out.buffers();
 		return buffers.getBuffer(net.minecraft.client.renderer.RenderType.textBackground());
 	}
 
 	/** A buffer for pictures from {@code assets/artlyrics/<path>} drawn in the world, full bright. */
-	public static com.mojang.blaze3d.vertex.VertexConsumer textureBuffer(MultiBufferSource buffers, String path) {
+	public static com.mojang.blaze3d.vertex.VertexConsumer textureBuffer(WorldOut out, String path) {
+		MultiBufferSource buffers = out.buffers();
 		return buffers.getBuffer(net.minecraft.client.renderer.RenderType.text(ResourceLocation.fromNamespaceAndPath(MOD_ID, path)));
+	}
+
+	// ---- Things whose names changed in later Minecraft versions -------------------------------------------------
+
+	/** What the world pass draws into: Minecraft's buffers. */
+	public record WorldOut(MultiBufferSource buffers) {
+	}
+
+	/** World text drawn into Minecraft's buffers. */
+	public static com.artlyrics.render.WorldText worldText(WorldOut out) {
+		return worldText(out.buffers());
+	}
+
+	static com.artlyrics.render.WorldText worldText(MultiBufferSource buffers) {
+		net.minecraft.client.gui.Font font = net.minecraft.client.Minecraft.getInstance().font;
+		int light = net.minecraft.client.renderer.LightTexture.FULL_BRIGHT;
+		return (text, x, y, argb, shadow, pose, seeThrough, outline) -> {
+			if (outline != 0) {
+				font.drawInBatch8xOutline(text.getVisualOrderText(), x, y, argb, outline, pose, buffers, light);
+			} else {
+				net.minecraft.client.gui.Font.DisplayMode mode = seeThrough
+						? net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH : net.minecraft.client.gui.Font.DisplayMode.POLYGON_OFFSET;
+				font.drawInBatch(text, x, y, argb, shadow, pose, buffers, mode, 0, light);
+			}
+		};
+	}
+
+	/** The day clock: 0..24000 is one day, 0 = sunrise. */
+	public static long dayTime(net.minecraft.client.multiplayer.ClientLevel level) {
+		return level.getDayTime();
+	}
+
+	public static Camera camera(net.minecraft.client.Minecraft mc) {
+		return mc.gameRenderer.getMainCamera();
+	}
+
+	public static KeyMapping registerKey(KeyMapping key) {
+		return net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.registerKeyBinding(key);
+	}
+
+	/** A short message above the hotbar. */
+	public static void overlay(net.minecraft.client.Minecraft mc, net.minecraft.network.chat.Component message) {
+		mc.gui.setOverlayMessage(message, false);
+	}
+
+	public static void chat(net.minecraft.client.Minecraft mc, net.minecraft.network.chat.Component message) {
+		mc.gui.getChat().addMessage(message);
+	}
+
+	public static net.minecraft.client.gui.screens.@org.jetbrains.annotations.Nullable Screen screen(net.minecraft.client.Minecraft mc) {
+		return mc.screen;
+	}
+
+	public static void setScreen(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.screens.@org.jetbrains.annotations.Nullable Screen screen) {
+		mc.setScreen(screen);
+	}
+
+	/** F1: the HUD is hidden. */
+	public static boolean hudHidden(net.minecraft.client.Minecraft mc) {
+		return mc.options.hideGui;
+	}
+
+	/** The loading overlay (resource reload), if one is showing. */
+	public static @org.jetbrains.annotations.Nullable Object gameOverlay(net.minecraft.client.Minecraft mc) {
+		return mc.getOverlay();
 	}
 }

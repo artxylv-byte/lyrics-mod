@@ -1,6 +1,6 @@
 # Artlyrics
 
-A client-side Fabric mod for **Minecraft 1.21.11** that turns the song you're listening to into live, synced
+A client-side Fabric mod for **Minecraft 1.21.11** (with builds for 1.21.9/1.21.10 and 26.2) that turns the song you're listening to into live, synced
 lyrics drawn in the world around you.
 
 ![Skywriting with the Starlight look](docs/ingame-starlight.png)
@@ -62,10 +62,11 @@ with **Lyrics without timing** on the Music page.)
 
 ## Installing
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 1.21.11.
+1. Install [Fabric Loader](https://fabricmc.net/use/) for your Minecraft version (1.21.9, 1.21.10, 1.21.11 or 26.2).
 2. Put these in your `mods` folder:
-   - `artlyrics-<version>.jar` (build it as described below, or take it from a release)
-   - [Fabric API](https://modrinth.com/mod/fabric-api) for 1.21.11
+   - the Artlyrics jar for that version from [`downloads/`](downloads/): `-mc1.21.11` for 1.21.11, `-mc1.21.9` for
+     1.21.9 and 1.21.10, `-mc26.2` for 26.2 (26.2 needs Java 25, which its launcher brings)
+   - [Fabric API](https://modrinth.com/mod/fabric-api) for that version
    - optional: [Mod Menu](https://modrinth.com/mod/modmenu), which adds a settings button to the mod list
 3. Start the game and play a song in Spotify (or another player).
 

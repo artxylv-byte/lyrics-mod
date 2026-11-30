@@ -22,7 +22,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.metadata.ModOrigin;
@@ -92,23 +91,23 @@ public final class ArtlyricsClient implements ClientModInitializer {
 			sky.renderSkyStage();
 			renderer.renderSkyStage(); // skywriting goes into the sky, in front of it
 		});
-		Mc.onWorldRender((pose, buffers) -> {
-			sky.render(pose, buffers); // behind the lyrics
-			renderer.render(pose, buffers);
+		Mc.onWorldRender((pose, out) -> {
+			sky.render(pose, out); // behind the lyrics
+			renderer.render(pose, out);
 		});
 		Mc.addHudElementBeforeChat("song_card", new SongCardHud());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> renderer.reset());
 
-		openMenu = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.menu", GLFW.GLFW_KEY_K, CATEGORY));
-		toggleLyrics = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.toggle", InputConstants.UNKNOWN.getValue(), CATEGORY));
-		toggleMode = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.mode", InputConstants.UNKNOWN.getValue(), CATEGORY));
-		earlier = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.earlier", GLFW.GLFW_KEY_LEFT_BRACKET, CATEGORY));
-		later = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.later", GLFW.GLFW_KEY_RIGHT_BRACKET, CATEGORY));
-		playPause = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.play_pause", InputConstants.UNKNOWN.getValue(), CATEGORY));
-		nextSong = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.next", InputConstants.UNKNOWN.getValue(), CATEGORY));
-		previousSong = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.previous", InputConstants.UNKNOWN.getValue(), CATEGORY));
-		likeSong = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.like", InputConstants.UNKNOWN.getValue(), CATEGORY));
-		cardSize = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.artlyrics.card_size", InputConstants.UNKNOWN.getValue(), CATEGORY));
+		openMenu = Mc.registerKey(new KeyMapping("key.artlyrics.menu", GLFW.GLFW_KEY_K, CATEGORY));
+		toggleLyrics = Mc.registerKey(new KeyMapping("key.artlyrics.toggle", InputConstants.UNKNOWN.getValue(), CATEGORY));
+		toggleMode = Mc.registerKey(new KeyMapping("key.artlyrics.mode", InputConstants.UNKNOWN.getValue(), CATEGORY));
+		earlier = Mc.registerKey(new KeyMapping("key.artlyrics.earlier", GLFW.GLFW_KEY_LEFT_BRACKET, CATEGORY));
+		later = Mc.registerKey(new KeyMapping("key.artlyrics.later", GLFW.GLFW_KEY_RIGHT_BRACKET, CATEGORY));
+		playPause = Mc.registerKey(new KeyMapping("key.artlyrics.play_pause", InputConstants.UNKNOWN.getValue(), CATEGORY));
+		nextSong = Mc.registerKey(new KeyMapping("key.artlyrics.next", InputConstants.UNKNOWN.getValue(), CATEGORY));
+		previousSong = Mc.registerKey(new KeyMapping("key.artlyrics.previous", InputConstants.UNKNOWN.getValue(), CATEGORY));
+		likeSong = Mc.registerKey(new KeyMapping("key.artlyrics.like", InputConstants.UNKNOWN.getValue(), CATEGORY));
+		cardSize = Mc.registerKey(new KeyMapping("key.artlyrics.card_size", InputConstants.UNKNOWN.getValue(), CATEGORY));
 
 		Updater updater = new Updater(version, installedJar(), config.updateRepository, config.updateBranches, userAgent);
 		updater.resumePending();
@@ -149,9 +148,9 @@ public final class ArtlyricsClient implements ClientModInitializer {
 	private static void mediaKey(Minecraft client, Artlyrics mod, KeyMapping key, MediaCommand command, String toast) {
 		while (key.consumeClick()) {
 			if (!mod.config().mediaControls) {
-				client.gui.setOverlayMessage(Component.translatable("artlyrics.toast.controls_off"), false);
+				Mc.overlay(client, Component.translatable("artlyrics.toast.controls_off"));
 			} else if (mod.tracker().send(command)) {
-				client.gui.setOverlayMessage(Component.translatable(toast), false);
+				Mc.overlay(client, Component.translatable(toast));
 			}
 		}
 	}
@@ -170,7 +169,7 @@ public final class ArtlyricsClient implements ClientModInitializer {
 		}
 		toldState = state;
 		String key = state == Updater.State.READY ? "artlyrics.chat.update_ready" : "artlyrics.chat.update_available";
-		client.gui.getChat().addMessage(Component.translatable(key, u.latest().version()));
+		Mc.chat(client, Component.translatable(key, u.latest().version()));
 	}
 
 	/** The jar file this mod was loaded from, or null when running from a development build. */
@@ -188,14 +187,14 @@ public final class ArtlyricsClient implements ClientModInitializer {
 
 	private static void handleKeys(Minecraft client, Artlyrics mod) {
 		while (openMenu.consumeClick()) {
-			client.setScreen(new ArtlyricsScreen(client.screen));
+			Mc.setScreen(client, new ArtlyricsScreen(Mc.screen(client)));
 		}
 		while (toggleLyrics.consumeClick()) {
 			ArtlyricsConfig config = mod.config();
 			config.enabled = !config.enabled;
 			mod.settingsChanged();
 			config.save();
-			client.gui.setOverlayMessage(Component.translatable(config.enabled ? "artlyrics.toast.on" : "artlyrics.toast.off"), false);
+			Mc.overlay(client, Component.translatable(config.enabled ? "artlyrics.toast.on" : "artlyrics.toast.off"));
 		}
 		while (toggleMode.consumeClick()) {
 			ArtlyricsConfig config = mod.config();
@@ -204,7 +203,7 @@ public final class ArtlyricsClient implements ClientModInitializer {
 					: ArtlyricsConfig.DisplayMode.SKYWRITING;
 			mod.settingsChanged();
 			config.save();
-			client.gui.setOverlayMessage(Component.translatable(config.displayMode.translationKey()), false);
+			Mc.overlay(client, Component.translatable(config.displayMode.translationKey()));
 		}
 		while (cardSize.consumeClick()) {
 			// Mini -> Compact -> Expanded -> Mini
@@ -214,7 +213,7 @@ public final class ArtlyricsClient implements ClientModInitializer {
 			config.songCard = true;
 			mod.settingsChanged();
 			config.save();
-			client.gui.setOverlayMessage(Component.translatable(config.cardStyle.translationKey()), false);
+			Mc.overlay(client, Component.translatable(config.cardStyle.translationKey()));
 		}
 		mediaKey(client, mod, playPause, MediaCommand.PLAY_PAUSE, "artlyrics.toast.play_pause");
 		mediaKey(client, mod, nextSong, MediaCommand.NEXT, "artlyrics.toast.next");
@@ -222,9 +221,9 @@ public final class ArtlyricsClient implements ClientModInitializer {
 		while (likeSong.consumeClick()) {
 			SpotifyAccount spotify = mod.spotify();
 			if (!mod.config().mediaControls) {
-				client.gui.setOverlayMessage(Component.translatable("artlyrics.toast.controls_off"), false);
+				Mc.overlay(client, Component.translatable("artlyrics.toast.controls_off"));
 			} else if (spotify == null || !spotify.connected()) {
-				client.gui.setOverlayMessage(Component.translatable("artlyrics.toast.connect_spotify"), false);
+				Mc.overlay(client, Component.translatable("artlyrics.toast.connect_spotify"));
 			} else {
 				spotify.toggleLike();
 			}
@@ -239,11 +238,11 @@ public final class ArtlyricsClient implements ClientModInitializer {
 		if (nudge != 0) {
 			String key = mod.lyrics().trackKey();
 			if (key == null) {
-				client.gui.setOverlayMessage(Component.translatable("artlyrics.toast.no_song"), false);
+				Mc.overlay(client, Component.translatable("artlyrics.toast.no_song"));
 			} else {
 				int value = mod.songTiming().adjust(key, nudge);
 				String shown = (value > 0 ? "+" : "") + String.format(java.util.Locale.ROOT, "%.2f", value / 1000f) + " s";
-				client.gui.setOverlayMessage(Component.translatable("artlyrics.toast.song_timing", shown), false);
+				Mc.overlay(client, Component.translatable("artlyrics.toast.song_timing", shown));
 			}
 		}
 	}

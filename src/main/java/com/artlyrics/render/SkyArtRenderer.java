@@ -9,7 +9,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix4f;
@@ -41,7 +40,7 @@ public final class SkyArtRenderer {
 		SkyTheme sky = config.sky;
 		float want = 0f;
 		if (sky != SkyTheme.NONE && mc.level.dimension() == Level.OVERWORLD && !skyHidden(mc)) {
-			want = config.skyNightOnly ? SkyTheme.nightAmount(mc.level.getDayTime()) : 1f;
+			want = config.skyNightOnly ? SkyTheme.nightAmount(Mc.dayTime(mc.level)) : 1f;
 			want *= 1f - 0.8f * mc.level.getRainLevel(1f);
 		}
 		// Fade the whole sky in and out over about half a second instead of switching it.
@@ -52,7 +51,7 @@ public final class SkyArtRenderer {
 
 	/** Under water or lava, blinded, or in powder snow you can't see the sky. */
 	private static boolean skyHidden(Minecraft mc) {
-		if (mc.gameRenderer.getMainCamera().getFluidInCamera() != net.minecraft.world.level.material.FogType.NONE) {
+		if (Mc.camera(mc).getFluidInCamera() != net.minecraft.world.level.material.FogType.NONE) {
 			return true;
 		}
 		return mc.player != null && (mc.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)
@@ -75,12 +74,12 @@ public final class SkyArtRenderer {
 		if (shown < 0.005f) {
 			return;
 		}
-		float daylight = 1f - SkyTheme.nightAmount(mc.level.getDayTime());
+		float daylight = 1f - SkyTheme.nightAmount(Mc.dayTime(mc.level));
 		SkyGpu.drawWorld((float) time, config.sky.ordinal(), shown * config.skyIntensity, config.skyStars, daylight, config.skyDetail.ordinal());
 	}
 
 	/** The simpler sky for computers without the shader; called with the lyrics. */
-	public void render(PoseStack poseStack, MultiBufferSource buffers) {
+	public void render(PoseStack poseStack, Mc.WorldOut buffers) {
 		Artlyrics mod = Artlyrics.get();
 		Minecraft mc = Minecraft.getInstance();
 		if (mod == null || mc.level == null || gpu) {
@@ -216,13 +215,13 @@ public final class SkyArtRenderer {
 		}
 	}
 
-	private static void picture(MultiBufferSource buffers, SkyTheme sky, Matrix4f base, float yaw, float elev, float dist,
+	private static void picture(Mc.WorldOut buffers, SkyTheme sky, Matrix4f base, float yaw, float elev, float dist,
 								float w, float h, float roll, float alpha, int tint) {
 		picture(buffers, sky.texturePath(), base, yaw, elev, dist, w, h, roll, alpha, tint);
 	}
 
 	/** A picture facing the camera; {@code w} and {@code h} are in degrees of sky. */
-	private static void picture(MultiBufferSource buffers, String texture, Matrix4f base, float yaw, float elev, float dist,
+	private static void picture(Mc.WorldOut buffers, String texture, Matrix4f base, float yaw, float elev, float dist,
 								float w, float h, float roll, float alpha, int tint) {
 		quad(Mc.textureBuffer(buffers, texture), SkyGeometry.wordMatrix(base, yaw, elev, dist, roll, dist * DEG), w, h,
 				ARGB.color(Math.max(0f, Math.min(1f, alpha)), tint), true);

@@ -11,9 +11,26 @@ base {
     archivesName = rootProps.archives_base_name
 }
 
+// A file in the version layer with the same path as one in src/main replaces it (for Minecraft versions whose API
+// changed too much for the shared file).
+def mainJava = file("${rootDir}/src/main/java")
+def compatJava = file("${rootDir}/src/compat/${project.compat}/java")
+def replaced = [] as Set
+if (compatJava.exists()) {
+    compatJava.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+        def rel = compatJava.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+        if (new File(mainJava, rel).exists()) {
+            replaced << rel
+        }
+    }
+}
+
 sourceSets {
     main {
-        java.srcDirs = ["${rootDir}/src/main/java", "${rootDir}/src/compat/${project.compat}/java"]
+        java {
+            srcDirs = [mainJava, compatJava]
+            exclude { FileTreeElement e -> e.file.toPath().startsWith(mainJava.toPath()) && replaced.contains(e.relativePath.pathString) }
+        }
         resources.srcDirs = ["${rootDir}/src/main/resources", "${rootDir}/src/compat/${project.compat}/resources"]
     }
 }

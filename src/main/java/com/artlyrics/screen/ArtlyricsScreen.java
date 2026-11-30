@@ -81,6 +81,6 @@ public final class ArtlyricsScreen extends Screen {
 	@Override
 	public void onClose() {
 		Artlyrics.get().config().save();
-		minecraft.setScreen(parent);
+		com.artlyrics.compat.Mc.setScreen(minecraft, parent);
 	}
 }

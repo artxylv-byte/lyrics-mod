@@ -34,7 +34,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			try {
 				// Generous timeout: CI machines and software rendering can be slow to mesh chunks.
-				world.getClientWorld().waitForChunksRender(20 * 60 * 5);
+				waitForChunks(world, 20 * 60 * 5);
 			} catch (AssertionError e) {
 				LOGGER.warn("Chunks still rendering after 5 minutes; taking screenshots anyway");
 			}
@@ -206,7 +206,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			for (int i = 0; i < com.artlyrics.ui.SettingsUi.Page.values().length; i++) {
 				int page = i;
 				context.runOnClient(client -> {
-					if (client.screen instanceof ArtlyricsScreen screen) {
+					if (com.artlyrics.compat.Mc.screen(client) instanceof ArtlyricsScreen screen) {
 						screen.showPage(page);
 					}
 				});
@@ -215,7 +215,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			}
 			// The layout editor over the world.
 			context.runOnClient(client -> {
-				if (client.screen instanceof ArtlyricsScreen screen) {
+				if (com.artlyrics.compat.Mc.screen(client) instanceof ArtlyricsScreen screen) {
 					screen.openLayout();
 				}
 			});
@@ -231,7 +231,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			});
 			for (int page : new int[] {0, 2}) {
 				context.runOnClient(client -> {
-					if (client.screen instanceof ArtlyricsScreen screen) {
+					if (com.artlyrics.compat.Mc.screen(client) instanceof ArtlyricsScreen screen) {
 						screen.showPage(page);
 					}
 				});
@@ -246,7 +246,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 	/** Every bundled font must have loaded: text in it measures differently from Minecraft's default font. */
 	private static void checkFontsLoaded(ClientGameTestContext context) {
 		// Wait for resources to finish loading: until then every glyph is the 6px "missing" box ("iiii" = 24).
-		context.waitFor(client -> client.getOverlay() == null && client.font.width("iiii") < 24, 20 * 120);
+		context.waitFor(client -> com.artlyrics.compat.Mc.gameOverlay(client) == null && client.font.width("iiii") < 24, 20 * 120);
 		context.runOnClient(client -> {
 			// Texts with a "%s" gap must come back as they are, for the menu to fill in (not "Format error").
 			String raw = Artlyrics.get().uiHost(() -> { }).tr("artlyrics.updates.available");
@@ -267,6 +267,28 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 				}
 			}
 		});
+	}
+
+	/** Waits for the world's chunks to show (the test API moved this between Minecraft versions). */
+	private static void waitForChunks(TestSingleplayerContext world, int ticks) {
+		try {
+			java.lang.reflect.Method get;
+			try {
+				get = TestSingleplayerContext.class.getMethod("getClientWorld");
+			} catch (NoSuchMethodException e) {
+				get = TestSingleplayerContext.class.getMethod("getConnection");
+			}
+			Object target = get.invoke(world);
+			java.lang.reflect.Method wait = get.getReturnType().getMethod("waitForChunksRender", int.class);
+			wait.invoke(target, ticks);
+		} catch (java.lang.reflect.InvocationTargetException e) {
+			if (e.getCause() instanceof AssertionError error) {
+				throw error;
+			}
+			throw new RuntimeException(e.getCause());
+		} catch (ReflectiveOperationException e) {
+			throw new RuntimeException(e);
+		}
 	}
 
 	private static void shot(ClientGameTestContext context, String name, long songMs, float pitch, Consumer<ArtlyricsConfig> setup) {

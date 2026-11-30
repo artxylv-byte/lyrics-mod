@@ -16,8 +16,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
@@ -111,7 +109,7 @@ public final class SkyLyricsRenderer {
 		ArtlyricsConfig.EffectColor effectColor;
 		int accentRgb;
 		PoseStack poseStack;
-		MultiBufferSource buffers;
+		WorldText out;
 		Font font;
 		/** The shader adds the glow, so the letters are drawn without their glow copies. */
 		boolean shaderGlow;
@@ -130,7 +128,7 @@ public final class SkyLyricsRenderer {
 			return;
 		}
 		drawnInSky = true;
-		MultiBufferSource.BufferSource layer = SkyTextGpu.begin();
+		WorldText layer = SkyTextGpu.begin();
 		try {
 			draw(new PoseStack(), layer, true);
 		} finally {
@@ -140,21 +138,21 @@ public final class SkyLyricsRenderer {
 			return;
 		}
 		float glow = config.textEffect == ArtlyricsConfig.TextEffect.GLOW ? config.glowStrength : 0.3f;
-		float daylight = 1f - SkyTheme.nightAmount(mc.level.getDayTime());
+		float daylight = 1f - SkyTheme.nightAmount(Mc.dayTime(mc.level));
 		double seconds = (System.nanoTime() / 1e9) % 3600.0;
 		float shadow = config.textEffect == ArtlyricsConfig.TextEffect.SHADOW ? 1f : 0f;
 		SkyTextGpu.composite((float) seconds, config.skyLook.ordinal(), glow, daylight, SKY_RADIANS_PER_PX * config.size, shadow);
 	}
 
 	/** Draws the lyrics; called from the main world pass with camera-relative positions. */
-	public void render(PoseStack poseStack, MultiBufferSource buffers) {
+	public void render(PoseStack poseStack, Mc.WorldOut out) {
 		if (drawnInSky) {
 			return; // already in the sky this frame
 		}
-		draw(poseStack, buffers, false);
+		draw(poseStack, Mc.worldText(out), false);
 	}
 
-	private void draw(PoseStack poseStack, MultiBufferSource buffers, boolean intoSky) {
+	private void draw(PoseStack poseStack, WorldText out, boolean intoSky) {
 		Artlyrics mod = Artlyrics.get();
 		Minecraft mc = Minecraft.getInstance();
 		if (mod == null || mc.level == null) {
@@ -165,7 +163,7 @@ public final class SkyLyricsRenderer {
 		long now = System.nanoTime();
 		mod.tracker().frame(now);
 
-		Camera camera = mc.gameRenderer.getMainCamera();
+		Camera camera = Mc.camera(mc);
 		float dt = hasFrame ? Math.min(0.25f, (now - lastFrameNanos) / 1e9f) : 0f;
 		lastFrameNanos = now;
 		hasFrame = true;
@@ -184,7 +182,7 @@ public final class SkyLyricsRenderer {
 
 		Frame f = new Frame();
 		f.poseStack = poseStack;
-		f.buffers = buffers;
+		f.out = out;
 		f.font = mc.font;
 		f.shaderGlow = intoSky;
 		double seconds = now / 1e9;
@@ -483,7 +481,7 @@ public final class SkyLyricsRenderer {
 		float boxW = layout.width() + 60f;
 		float boxH = layout.height() + 44f;
 		int count = f.sky ? 14 : 10;
-		Font.DisplayMode mode = f.sky ? Font.DisplayMode.POLYGON_OFFSET : Font.DisplayMode.SEE_THROUGH;
+		boolean seeThrough = !f.sky;
 		for (Decorations.Piece p : Decorations.at(holiday.theme(), holiday.decorationColors(), count, seconds, boxW, boxH)) {
 			float alpha = baseAlpha * p.alpha() * 0.75f;
 			// Keep the words readable: decorations passing over the text almost disappear.
@@ -498,8 +496,7 @@ public final class SkyLyricsRenderer {
 					.rotateZ(p.rotation())
 					.scale(p.scale(), p.scale(), 1f);
 			Component glyph = Component.literal(p.glyph());
-			f.font.drawInBatch(glyph, -f.font.width(glyph) / 2f, -4.5f, ARGB.color(alpha, p.color()), false, matrix, f.buffers, mode, 0,
-					LightTexture.FULL_BRIGHT);
+			f.out.text(glyph, -f.font.width(glyph) / 2f, -4.5f, ARGB.color(alpha, p.color()), false, matrix, seeThrough, 0);
 		}
 	}
 
@@ -575,9 +572,8 @@ public final class SkyLyricsRenderer {
 		float x = -box.width() / 2f + dx;
 		float y = -4.5f + risePx / scale;
 		int argb = ARGB.color(alpha, rgb);
-		int light = LightTexture.FULL_BRIGHT;
-		Font.DisplayMode mode = f.sky ? Font.DisplayMode.POLYGON_OFFSET : Font.DisplayMode.SEE_THROUGH;
-		Font font = f.font;
+		boolean seeThrough = !f.sky;
+		WorldText out = f.out;
 		// Glow, shadow and outline copies sit a hair behind the letters, so however Minecraft sorts translucent
 		// text, the letters always end up on top.
 		Matrix4f behind = new Matrix4f(matrix).translate(0f, 0f, -0.6f);
@@ -590,38 +586,38 @@ public final class SkyLyricsRenderer {
 					int inner = ARGB.color(alpha * f.glow * 0.16f, halo);
 					int outer = ARGB.color(alpha * f.glow * 0.09f, halo);
 					for (float[] o : RING_2) {
-						font.drawInBatch(text, x + o[0], y + o[1], outer, false, behind, f.buffers, mode, 0, light);
+						out.text(text, x + o[0], y + o[1], outer, false, behind, seeThrough, 0);
 					}
 					for (int[] o : RING_1) {
-						font.drawInBatch(text, x + o[0], y + o[1], inner, false, behind, f.buffers, mode, 0, light);
+						out.text(text, x + o[0], y + o[1], inner, false, behind, seeThrough, 0);
 					}
 				}
-				font.drawInBatch(text, x, y, argb, false, matrix, f.buffers, mode, 0, light);
+				out.text(text, x, y, argb, false, matrix, seeThrough, 0);
 			}
 			case OUTLINE -> {
 				int outline = ARGB.color(alpha, effectRgb(f, rgb, false));
 				if (f.sky) {
-					font.drawInBatch8xOutline(text.getVisualOrderText(), x, y, argb, outline, matrix, f.buffers, light);
+					out.text(text, x, y, argb, false, matrix, false, outline);
 				} else {
 					for (int[] o : RING_1) {
-						font.drawInBatch(text, x + o[0] * 0.75f, y + o[1] * 0.75f, outline, false, behind, f.buffers, mode, 0, light);
+						out.text(text, x + o[0] * 0.75f, y + o[1] * 0.75f, outline, false, behind, seeThrough, 0);
 					}
-					font.drawInBatch(text, x, y, argb, false, matrix, f.buffers, mode, 0, light);
+					out.text(text, x, y, argb, false, matrix, seeThrough, 0);
 				}
 			}
 			case SHADOW -> {
 				if (f.shaderGlow) {
 					// The sky shader casts a soft shadow of its own.
-					font.drawInBatch(text, x, y, argb, false, matrix, f.buffers, mode, 0, light);
+					out.text(text, x, y, argb, false, matrix, seeThrough, 0);
 				} else if (f.sky && f.effectColor == ArtlyricsConfig.EffectColor.AUTO) {
-					font.drawInBatch(text, x, y, argb, true, matrix, f.buffers, mode, 0, light);
+					out.text(text, x, y, argb, true, matrix, seeThrough, 0);
 				} else {
 					int shadow = f.effectColor == ArtlyricsConfig.EffectColor.AUTO ? ARGB.scaleRGB(argb, 0.25f) & 0xFFFFFF : effectRgb(f, rgb, false);
-					font.drawInBatch(text, x + 1f, y + 1f, ARGB.color(alpha * 0.8f, shadow), false, behind, f.buffers, mode, 0, light);
-					font.drawInBatch(text, x, y, argb, false, matrix, f.buffers, mode, 0, light);
+					out.text(text, x + 1f, y + 1f, ARGB.color(alpha * 0.8f, shadow), false, behind, seeThrough, 0);
+					out.text(text, x, y, argb, false, matrix, seeThrough, 0);
 				}
 			}
-			case NONE -> font.drawInBatch(text, x, y, argb, false, matrix, f.buffers, mode, 0, light);
+			case NONE -> out.text(text, x, y, argb, false, matrix, seeThrough, 0);
 		}
 	}
 

@@ -73,7 +73,7 @@ public final class SkyTextGpu {
 	}
 
 	/** Starts drawing into the lyrics layer: what's drawn into the returned buffers until {@link #end} goes there. */
-	public static MultiBufferSource.BufferSource begin() {
+	public static com.artlyrics.render.WorldText begin() {
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		if (layer == null) {
 			layer = new TextureTarget("Artlyrics sky lyrics", main.width, main.height, true);
@@ -98,7 +98,7 @@ public final class SkyTextGpu {
 		if (buffers == null) {
 			buffers = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 20));
 		}
-		return buffers;
+		return Mc.worldText(buffers);
 	}
 
 	public static void end() {

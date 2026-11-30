@@ -30,6 +30,7 @@ class UpdaterTest {
 			 {"name":"Artlyrics-1.10.0-mc1.21.11.jar","size":7,"sha":"b","download_url":"https://raw.githubusercontent.com/x/Artlyrics-1.10.0-mc1.21.11.jar"},
 			 {"name":"Artlyrics-1.9.0-mc1.21.9.jar","size":7,"sha":"c","download_url":"https://raw.githubusercontent.com/x/Artlyrics-1.9.0-mc1.21.9.jar"},
 			 {"name":"Artlyrics-1.4.0-mc1.21.11.jar","size":7,"sha":"d","download_url":"https://raw.githubusercontent.com/x/Artlyrics-1.4.0-mc1.21.11.jar"},
+			 {"name":"Artlyrics-1.12.0-mc26.2.jar","size":9,"sha":"f","download_url":"https://raw.githubusercontent.com/x/Artlyrics-1.12.0-mc26.2.jar"},
 			 {"name":"README.md","size":1,"sha":"e","download_url":"https://raw.githubusercontent.com/x/README.md"}]
 			""";
 
@@ -40,6 +41,9 @@ class UpdaterTest {
 		assertEquals("1.10.0", r.get(0).version());
 		assertEquals(7, r.get(0).size());
 		assertEquals(1, Updater.parseListing(LISTING, "mc1.21.9").size());
+		List<Updater.Release> newer = Updater.parseListing(LISTING, "mc26.2");
+		assertEquals(1, newer.size());
+		assertEquals("1.12.0", newer.get(0).version());
 		assertTrue(Updater.parseListing("{\"message\":\"Not Found\"}", "mc1.21.11").isEmpty());
 	}
 
