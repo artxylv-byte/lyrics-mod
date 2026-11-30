@@ -130,6 +130,18 @@ class SettingsUiPreviewTest {
 			new PvpHudView().drawHud(canvas, host.config, HudData.sample(1_000_000_000L, id -> null), 1_000_000_000L);
 			canvas.save(OUT.resolve("pvp-hud-" + style.name().toLowerCase() + ".png"));
 		}
+		FakeHost all = new FakeHost();
+		all.config.armorHud = true;
+		all.config.statsHud = true;
+		all.config.keysHud = true;
+		all.config.potionHud = true;
+		SettingsUi layout = new SettingsUi(all);
+		layout.openLayout();
+		JavaCanvas shot = new JavaCanvas(W, H, SCALE);
+		shot.paintBackdrop();
+		layout.render(new JavaCanvas(W, H, 1), -1, -1, 1_000_000_000L);
+		layout.render(shot, -1, -1, 1_500_000_000L);
+		shot.save(OUT.resolve("layout-editor-hud.png"));
 		for (SettingsUi.Page page : new SettingsUi.Page[] {SettingsUi.Page.FIGHTS, SettingsUi.Page.PVP_HUD, SettingsUi.Page.ARMOR,
 				SettingsUi.Page.BOOST, SettingsUi.Page.CLEAR_VIEW}) {
 			render(new FakeHost(), page, 0, "page-" + page.name().toLowerCase(), W, H);

@@ -457,6 +457,7 @@ public final class SettingsUi {
 		ArtlyricsConfig config = host.config();
 		int sw = c.width();
 		int sh = c.height();
+		pendingLabels.clear();
 		c.fill(0, 0, sw, sh, 0x48000000);
 		if (layoutDrag != 0) {
 			int guide = Draw.withAlpha(accent & 0xFFFFFF, 0.4f);
@@ -485,7 +486,7 @@ public final class SettingsUi {
 		c.text(sample, config.font, 0, 0, Draw.withAlpha(0xFFFFFF, hoverMode ? 0.95f : 0.5f), true);
 		c.pop();
 		String hoverLabel = host.tr("artlyrics.layout.hover") + (hoverMode ? "" : "  ·  " + host.tr("artlyrics.layout.hover_off"));
-		c.text(hoverLabel, UI, hoverBox[0], hoverBox[1] - 11, overHover ? accent : 0xE0FFFFFF, true);
+		layoutLabel(c, hoverLabel, hoverBox[0], hoverBox[1], hw, hh, overHover ? accent : 0xE0FFFFFF);
 
 		// The song card, live, where it'll be.
 		UiHost cardHost = host.track() != null ? host : sampleHost();
@@ -506,8 +507,7 @@ public final class SettingsUi {
 			boolean overCard = layoutDrag == 1 || layoutDrag == 0 && !overHover && inside(pos[0], pos[1], pos[0] + w, pos[1] + h);
 			Draw.roundOutline(c, pos[0] - 2, pos[1] - 2, pos[0] + w + 2, pos[1] + h + 2, 5, overCard ? accent : 0x80FFFFFF);
 			String label = host.tr("artlyrics.layout.card") + "  ·  " + Math.round(s * 100) + "%";
-			int labelY = pos[1] > 14 ? pos[1] - 12 : pos[1] + h + 4;
-			c.text(label, UI, pos[0], labelY, overCard ? accent : 0xE0FFFFFF, true);
+			layoutLabel(c, label, pos[0], pos[1], w, h, overCard ? accent : 0xE0FFFFFF);
 		} else {
 			cardBox = new int[4];
 		}
@@ -539,10 +539,10 @@ public final class SettingsUi {
 			boolean over = layoutDrag == id || layoutDrag == 0 && inside(pos[0], pos[1], pos[0] + w, pos[1] + h);
 			Draw.roundOutline(c, pos[0] - 2, pos[1] - 2, pos[0] + w + 2, pos[1] + h + 2, 5, over ? accent : 0x80FFFFFF);
 			String label = host.tr(widget.translationKey()) + "  ·  " + Math.round(spot.scale * 100) + "%";
-			int labelY = pos[1] > 14 ? pos[1] - 12 : pos[1] + h + 4;
-			int labelX = Math.max(2, Math.min(pos[0], sw - c.textWidth(label, UI) - 4));
-			c.text(label, UI, labelX, labelY, over ? accent : 0xE0FFFFFF, true);
+			layoutLabel(c, label, pos[0], pos[1], w, h, over ? accent : 0xE0FFFFFF);
 		}
+
+		placeLabels(c);
 
 		// Toolbar.
 		String hint = host.tr("artlyrics.layout.hint");
@@ -571,6 +571,60 @@ public final class SettingsUi {
 			host.settingsChanged();
 		});
 		layoutButton(c, "done", host.tr("artlyrics.layout.done"), bx0 + barW - doneW - 6, by0 + 4, doneW, true, this::closeLayout);
+	}
+
+	/** Labels of the pieces in the layout editor, placed once every piece's box is known. */
+	private record PendingLabel(String text, int[] box, int color) {
+	}
+
+	private final List<PendingLabel> pendingLabels = new ArrayList<>();
+
+	/** A piece's name in the layout editor, drawn by {@link #placeLabels} next to its box. */
+	private void layoutLabel(Canvas c, String text, int bx, int by, int bw, int bh, int color) {
+		pendingLabels.add(new PendingLabel(text, new int[] {bx, by, bw, bh}, color));
+	}
+
+	/** Puts each label above its piece where there's room, else below, beside or inside it, off other pieces and labels. */
+	private void placeLabels(Canvas c) {
+		List<int[]> taken = new ArrayList<>();
+		for (PendingLabel l : pendingLabels) {
+			int[] b = l.box;
+			taken.add(new int[] {b[0], b[1], b[0] + b[2], b[1] + b[3]});
+		}
+		for (int i = 0; i < pendingLabels.size(); i++) {
+			PendingLabel l = pendingLabels.get(i);
+			int[] b = l.box;
+			int w = c.textWidth(l.text, UI);
+			int[][] spots = {{b[0], b[1] - 13}, {b[0], b[1] + b[3] + 5}, {b[0] - w - 10, b[1] + 2}, {b[0] + b[2] + 8, b[1] + 2},
+					{b[0] + 4, b[1] + 4}};
+			int[] pick = null;
+			for (int[] spot : spots) {
+				int x = spot[0];
+				int y = spot[1];
+				if (x < 4 || y < 3 || x + w + 6 > screenW || y + 12 > screenH) {
+					continue;
+				}
+				boolean free = true;
+				for (int k = 0; k < taken.size() && free; k++) {
+					if (k == i) {
+						continue; // its own piece
+					}
+					int[] r = taken.get(k);
+					free = !(x - 3 < r[2] && x + w + 3 > r[0] && y - 2 < r[3] && y + 10 > r[1]);
+				}
+				if (free) {
+					pick = new int[] {x, y};
+					break;
+				}
+			}
+			if (pick == null) {
+				pick = new int[] {Math.max(4, Math.min(b[0] + 4, screenW - w - 6)), Math.max(3, Math.min(b[1] + 4, screenH - 12))};
+			}
+			taken.add(new int[] {pick[0] - 3, pick[1] - 2, pick[0] + w + 3, pick[1] + 10});
+			Draw.roundRect(c, pick[0] - 3, pick[1] - 2, pick[0] + w + 3, pick[1] + 10, 3, 0xA0000000);
+			c.text(l.text, UI, pick[0], pick[1], l.color, false);
+		}
+		pendingLabels.clear();
 	}
 
 	private void layoutButton(Canvas c, String id, String label, int x, int y, int w, boolean primary, Runnable action) {

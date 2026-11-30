@@ -388,7 +388,7 @@ public final class ArtlyricsConfig {
 	public Spot keysSpot = new Spot(0.01f, 0.42f);
 	/** Active potion effects with the time they have left. */
 	public boolean potionHud = false;
-	public Spot potionSpot = new Spot(0.995f, 0.1f);
+	public Spot potionSpot = new Spot(0.995f, 0.14f);
 	/** How far the fire on screen is lowered when you burn (0 = Minecraft's, 1 = lowest). */
 	public float fireLower = 0f;
 	/** Size of the shield and totem in your hand. */
