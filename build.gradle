@@ -102,4 +102,7 @@ tasks.register('prodRunClient', net.fabricmc.loom.task.prod.ClientProductionRunT
     mods.from(tasks.named('remapJar'))
     runDir = file('build/prod-run')
     jvmArgs.add('-Dartlyrics.demo=true')
+    if (project.hasProperty('world')) {
+        programArgs.addAll('--quickPlaySingleplayer', project.property('world'))
+    }
 }
