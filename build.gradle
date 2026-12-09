@@ -95,6 +95,10 @@ configurations {
 
 dependencies {
     productionMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    // Another mod's jar to try Artlyrics with: -PextraMod=/path/to/mod.jar
+    if (project.hasProperty('extraMod')) {
+        productionMods files(project.property('extraMod'))
+    }
 }
 
 tasks.register('prodRunClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
