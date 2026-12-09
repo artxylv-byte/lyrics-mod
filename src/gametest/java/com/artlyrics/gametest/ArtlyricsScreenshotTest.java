@@ -352,11 +352,17 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			c.apply(Look.NEON);
 			c.displayMode = ArtlyricsConfig.DisplayMode.HOVER;
 		});
-		shot(context, "17c-screen-glow", 9_300, -14f, c -> {
+		// The glow only shows while music plays.
+		context.runOnClient(client -> {
+			ArtlyricsConfig c = Artlyrics.get().config();
 			c.apply(Look.NORTHERN);
 			c.ambientGlow = true;
 			c.ambientStrength = 1f;
+			Artlyrics.get().settingsChanged();
+			Artlyrics.get().tracker().seekDemo(8_400, false);
 		});
+		context.waitTicks(20);
+		context.takeScreenshot("17c-screen-glow");
 		context.runOnClient(client -> {
 			Artlyrics.get().config().ambientGlow = false;
 			com.artlyrics.render.ExtrasHud.INSTANCE.showToastAgain();

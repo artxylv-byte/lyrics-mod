@@ -400,14 +400,14 @@ public final class SkyLyricsRenderer {
 		float dotW = font.width(dot);
 		for (int k = 0; k < 3; k++) {
 			// The right-hand dot goes out first, the left one just as the singing starts.
-			float life = Easing.clamp01(remaining - (2 - k));
+			float life = Easing.clamp01(remaining - k);
 			if (life <= 0f) {
 				continue;
 			}
 			float beat = 1f + 0.22f * (float) Math.pow(1f - (remaining % 1f), 3);
-			float scale = 1.5f * (0.6f + 0.4f * Easing.outCubic(life)) * beat;
+			float scale = 2.1f * (0.6f + 0.4f * Easing.outCubic(life)) * beat;
 			Matrix4f matrix = SkyGeometry.wordMatrix(poseStack.last().pose(), f.yaw, f.elev, f.distance, 0f, f.distance * f.radPerPx)
-					.translate((k - 1) * 16f, 0f, 0f)
+					.translate((k - 1) * 20f, 0f, 0f)
 					.scale(scale, scale, 1f);
 			if (collectBounds) {
 				bounds.add(matrix, -dotW, -10f, dotW, 10f);

@@ -84,7 +84,7 @@ public final class ExtrasView {
 		int sh = c.height();
 		float strength = config.ambientStrength * glow;
 		int thick = Math.max(8, Math.round(Math.min(sw, sh) * (0.1f + 0.05f * beat)));
-		float edge = strength * (0.14f + 0.36f * beat);
+		float edge = strength * (0.2f + 0.35f * beat);
 		int left = palette.colorAt(0f, seconds);
 		int right = palette.colorAt(1f, seconds);
 		int middle = palette.colorAt(0.5f, seconds);
@@ -122,7 +122,11 @@ public final class ExtrasView {
 		int w = Math.max(150, Math.min(230, textW + 46));
 		int sw = c.width();
 		int sh = c.height();
-		boolean atBottom = config.songCard && config.cardCorner == ArtlyricsConfig.CardCorner.TOP_CENTER;
+		// At the top unless the song card is in the way there (at the top centre, or a narrow screen).
+		float cardW = SongCardView.width(config) * config.cardScale + 12f;
+		boolean cardOnTop = config.songCard && config.cardCorner != ArtlyricsConfig.CardCorner.BOTTOM_LEFT
+				&& config.cardCorner != ArtlyricsConfig.CardCorner.BOTTOM_RIGHT;
+		boolean atBottom = cardOnTop && (config.cardCorner == ArtlyricsConfig.CardCorner.TOP_CENTER || c.width() < 2 * cardW + w);
 		int x = (sw - w) / 2;
 		float slide = (1f - a) * 12f;
 		int y = Math.round(atBottom ? sh - TOAST_H - 54 + slide : 6 - slide);
