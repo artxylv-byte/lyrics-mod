@@ -42,10 +42,17 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			world.getServer().runCommand("time set 12600");
 			world.getServer().runCommand("weather clear");
 			// Renderers from other mods (Sodium's terrain) draw straight after the sky with whatever state is left:
-			// Artlyrics must leave no scissor behind, or they get cut to a rectangle.
+			// Artlyrics must leave no scissor smaller than the picture behind, or they get cut to a rectangle. (Newer
+			// Minecraft leaves one the size of the whole picture on, which cuts nothing.)
 			context.runOnClient(client -> com.artlyrics.compat.Mc.onSkyStage(() -> {
 				if (org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST)) {
-					scissorLeftOn = true;
+					int[] box = new int[4];
+					int[] view = new int[4];
+					org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_SCISSOR_BOX, box);
+					org.lwjgl.opengl.GL11.glGetIntegerv(org.lwjgl.opengl.GL11.GL_VIEWPORT, view);
+					if (box[0] > view[0] || box[1] > view[1] || box[0] + box[2] < view[0] + view[2] || box[1] + box[3] < view[1] + view[3]) {
+						scissorLeftOn = true;
+					}
 				}
 			}));
 
@@ -204,7 +211,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			});
 			pvpShots(context, world);
 			if (scissorLeftOn) {
-				throw new AssertionError("The sky stage left the scissor test on (other mods' terrain would be cut off)");
+				throw new AssertionError("The sky stage left a scissor smaller than the screen (other mods' terrain would be cut off)");
 			}
 
 			context.runOnClient(client -> {
