@@ -124,9 +124,9 @@ public final class SkyTextGpu {
 	 * @param radiansPerFontPx how big the letters are
 	 * @param shadow           how much soft shadow to cast under the letters (0..1)
 	 */
-	public static void composite(float seconds, int look, float glow, float daylight, float radiansPerFontPx, float shadow) {
-		if (layer == null) {
-			return;
+	public static void composite(float seconds, int look, float glow, float daylight, float radiansPerFontPx, float shadow, int[] area) {
+		if (layer == null || area != null && (area[2] <= 0 || area[3] <= 0)) {
+			return; // nothing on screen
 		}
 		if (params == null) {
 			params = RenderSystem.getDevice().createBuffer(() -> "Artlyrics sky lyrics", GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 32);
@@ -144,6 +144,10 @@ public final class SkyTextGpu {
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(() -> "Artlyrics sky lyrics", main.getColorTextureView(), OptionalInt.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
 			pass.setPipeline(COMPOSITE);
+			if (area != null) {
+				// Only where the words are (see ScreenBounds); the rest of the screen has nothing to add.
+				pass.enableScissor(area[0], area[1], area[2], area[3]);
+			}
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("DynamicTransforms", transforms);
 			pass.setUniform("ArtlyricsLyrics", params);
@@ -151,5 +155,16 @@ public final class SkyTextGpu {
 			pass.setVertexBuffer(0, SkyGpu.screenTriangle());
 			pass.draw(0, 3);
 		}
+	}
+
+	/** Size of the picture the world is drawn into, in pixels: {width, height}. */
+	public static int[] screenSize() {
+		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		return new int[] {main.width, main.height};
+	}
+
+	/** The camera's rotation for the sky stage (what the composite works out directions with). */
+	public static Matrix4f viewMatrix() {
+		return new Matrix4f(RenderSystem.getModelViewMatrix());
 	}
 }

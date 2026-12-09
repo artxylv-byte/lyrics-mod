@@ -130,6 +130,17 @@ class SettingsUiPreviewTest {
 			new PvpHudView().drawHud(canvas, host.config, HudData.sample(1_000_000_000L, id -> null), 1_000_000_000L);
 			canvas.save(OUT.resolve("pvp-hud-" + style.name().toLowerCase() + ".png"));
 		}
+		FakeHost glow = new FakeHost();
+		glow.config.ambientGlow = true;
+		glow.config.ambientStrength = 1f;
+		JavaCanvas extras = new JavaCanvas(W, H, SCALE);
+		extras.paintBackdrop();
+		ExtrasView extrasView = new ExtrasView();
+		for (int i = 0; i < 20; i++) {
+			extrasView.drawHud(i == 19 ? extras : new JavaCanvas(W, H, 1), glow, i % 6 == 0 ? 1f : 0.2f, 1_000_000_000L + i * 50_000_000L);
+		}
+		extras.save(OUT.resolve("extras-pop-up-and-glow.png"));
+
 		FakeHost all = new FakeHost();
 		all.config.armorHud = true;
 		all.config.statsHud = true;

@@ -25,6 +25,8 @@ public final class PlaybackTracker {
 	private long lastFrameNanos;
 	private boolean hasFrame;
 	private long trackFirstSeenNanos;
+	/** For players without a timeline: how long the track has played (not counting pauses). */
+	private double playedMs;
 
 	public PlaybackTracker(MediaSource system) {
 		this.system = system;
@@ -72,15 +74,19 @@ public final class PlaybackTracker {
 		boolean newTrack = track == null || !track.sameTrackAs(sample);
 		if (newTrack) {
 			trackFirstSeenNanos = nowNanos;
-		}
-
-		double target = sample.positionAt(nowNanos);
-		if (sample.playing() && sample.positionMs() == 0 && sample.durationMs() == 0) {
-			// Some players publish no timeline at all; count from when the track appeared instead.
-			target = (nowNanos - trackFirstSeenNanos) / 1_000_000.0;
+			playedMs = 0;
 		}
 
 		double dt = hasFrame ? Math.max(0, (nowNanos - lastFrameNanos) / 1_000_000.0) : 0;
+		if (!newTrack && sample.playing()) {
+			playedMs += Math.min(dt, 1000);
+		}
+		double target = sample.positionAt(nowNanos);
+		if (sample.positionMs() == 0 && sample.durationMs() == 0) {
+			// Some players publish no timeline at all; count the time the track has played instead (pauses stop it).
+			target = playedMs;
+		}
+
 		lastFrameNanos = nowNanos;
 		hasFrame = true;
 

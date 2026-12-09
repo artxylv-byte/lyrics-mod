@@ -178,4 +178,9 @@ public final class Mc {
 	public static @Nullable Object gameOverlay(Minecraft mc) {
 		return mc.gui.overlay();
 	}
+
+	/** The field of view the world is drawn with now, in degrees (with sprinting, spyglass and so on). */
+	public static float fovDegrees(Minecraft mc) {
+		return camera(mc).getFov();
+	}
 }

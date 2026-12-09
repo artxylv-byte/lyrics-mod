@@ -49,7 +49,7 @@ public final class CoverDecoder {
 			if (still == null) {
 				return null;
 			}
-			BufferedImage small = shrink(still, MAX_SIDE);
+			BufferedImage small = shrink(squared(still), MAX_SIDE);
 			return new CoverImage(small.getWidth(), small.getHeight(),
 					List.of(small.getRGB(0, 0, small.getWidth(), small.getHeight(), null, 0, small.getWidth())),
 					new int[] {1000}, source);
@@ -176,6 +176,20 @@ public final class CoverDecoder {
 			out = scaled(out, cw, ch);
 		}
 		return scaled(out, tw, th);
+	}
+
+	/**
+	 * Wide pictures (video thumbnails, as YouTube gives them) are cut to the square in their middle, like music apps
+	 * show them; square-ish covers stay as they are.
+	 */
+	static BufferedImage squared(BufferedImage src) {
+		int w = src.getWidth();
+		int h = src.getHeight();
+		if (w <= h * 1.2 && h <= w * 1.2) {
+			return src;
+		}
+		int side = Math.min(w, h);
+		return src.getSubimage((w - side) / 2, (h - side) / 2, side, side);
 	}
 
 	private static BufferedImage scaled(BufferedImage src, int w, int h) {

@@ -49,7 +49,19 @@ lyrics drawn in the world around you.
   Animated covers (GIF) play on the card. A key (unbound at first) switches between the designs.
 - **Skies**: eighteen animated skies drawn by your graphics card (see below), with live previews, only at night
   if you like.
+- **Countdown dots**: after a long instrumental break, three dots appear where the next line will be written and go
+  out one by one as the singing comes back.
+- **Song pop-up**: when a new song starts, a small "Now playing" card slides in with its cover, title and artist.
+- **Screen glow**: the edges of the screen glow softly in the song's colors and brighten with every sung word (off at
+  first; Look page).
 - **Demo song**: a short built-in song so you can try every look without playing music.
+
+## Performance
+
+The animated skies and the skywriting are drawn by the graphics card and only where they can be seen: nothing is
+worked out below the horizon (the land covers it) and the light around the lyrics is only worked out around the
+words. **Sky detail** on Auto (the default) lowers the skies' detail when the game runs slowly and raises it again
+when there's room, and the FPS boost (PvP tab) turns Minecraft's own heavy effects down.
 
 ## PvP
 
@@ -107,7 +119,7 @@ Artlyrics only reads what your computer already knows is playing. It doesn't nee
 
 | OS | How | Notes |
 | --- | --- | --- |
-| Windows 10/11 | System media controls, through a small PowerShell helper | Works with the Spotify app, browsers (YouTube, Spotify Web, ...) and most players that show up in the Windows volume pop-up. The helper is written to `config/artlyrics/media-windows.ps1` so you can read it. It closes when Minecraft does. |
+| Windows 10/11 | System media controls, through a small PowerShell helper | Works with the Spotify app, browsers (YouTube Music, YouTube, Spotify Web, ...), YouTube Music's desktop apps and its installed web app, and most players that show up in the Windows volume pop-up. To follow YouTube Music when Spotify is open too, pick **YouTube Music** as the preferred player on the Music page. The helper is written to `config/artlyrics/media-windows.ps1` so you can read it. It closes when Minecraft does. |
 | macOS | Spotify and Apple Music, through AppleScript (JXA) | The first time, macOS asks whether Minecraft/Java may control Spotify or Music. Allow it. |
 | Linux | MPRIS, through `playerctl` | Install `playerctl` (for example `sudo apt install playerctl`). |
 

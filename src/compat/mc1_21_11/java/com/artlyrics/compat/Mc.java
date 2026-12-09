@@ -190,4 +190,10 @@ public final class Mc {
 	public static @org.jetbrains.annotations.Nullable Object gameOverlay(net.minecraft.client.Minecraft mc) {
 		return mc.getOverlay();
 	}
+
+	/** The field of view the world is drawn with now, in degrees (with sprinting, spyglass and so on). */
+	public static float fovDegrees(net.minecraft.client.Minecraft mc) {
+		float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
+		return ((com.artlyrics.compat.mixin.GameRendererAccessor) mc.gameRenderer).artlyrics$getFov(camera(mc), partialTick, true);
+	}
 }

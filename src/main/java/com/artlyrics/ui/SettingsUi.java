@@ -65,6 +65,8 @@ public final class SettingsUi {
 	}
 
 	private static final TextFont UI = TextFont.SOFT;
+	/** YouTube Music's web app id when it's installed from the browser (see WindowsMediaSource). */
+	private static final String YOUTUBE_MUSIC_WEB_APP = "cinhimbnkkaeohfgghhklpknlkffjgod";
 	/** Height of the top bar. */
 	static final int BAR_H = 24;
 	/** Same as the hover renderer's size of one font pixel, in radians, at text size 1. */
@@ -75,7 +77,10 @@ public final class SettingsUi {
 
 	/** Preferred player choices: label key suffix and the name fragment that's matched. */
 	private static final String[][] PLAYERS = {
-			{"any", ""}, {"spotify", "spotify"}, {"apple_music", "music"}, {"chrome", "chrom"},
+			{"any", ""}, {"spotify", "spotify"},
+			// YouTube Music: its apps first, then the browsers it's usually played in.
+			{"youtube_music", "youtube|" + YOUTUBE_MUSIC_WEB_APP + "|chrom|msedge|edge|firefox|brave|opera"},
+			{"apple_music", "music"}, {"chrome", "chrom"},
 			{"firefox", "firefox"}, {"edge", "edge"}, {"vlc", "vlc"}};
 
 	private final UiHost host;
@@ -889,6 +894,7 @@ public final class SettingsUi {
 				: (song > 0 ? "+" : "") + String.format(Locale.ROOT, "%.2f s", song / 1000f);
 		y = rowValueButton(c, "songTiming", "artlyrics.option.song_timing", y, songText, "artlyrics.ui.reset", host::resetSongOffset);
 		y = rowToggle(c, "wholeLine", "artlyrics.option.whole_line", y, config.wholeLine, v -> config.wholeLine = v);
+		y = rowToggle(c, "countdown", "artlyrics.option.countdown", y, config.countdown, v -> config.countdown = v);
 		y = rowToggle(c, "preview", "artlyrics.option.preview", y, config.nextLinePreview, v -> config.nextLinePreview = v);
 		if (config.nextLinePreview) {
 			y = rowSlider(c, "previewOpacity", "artlyrics.option.preview_opacity", y, config.previewOpacity, 0.15f, 0.8f,
@@ -1044,6 +1050,13 @@ public final class SettingsUi {
 		y = rowToggle(c, "bold", "artlyrics.option.bold", y, config.bold, v -> config.bold = v);
 		y = rowToggle(c, "italic", "artlyrics.option.italic", y, config.italic, v -> config.italic = v);
 		y = rowToggle(c, "caps", "artlyrics.option.uppercase", y, config.uppercase, v -> config.uppercase = v);
+
+		y = section(c, "artlyrics.ui.section.screen_glow", y + 2);
+		y = rowToggle(c, "ambientGlow", "artlyrics.option.ambient_glow", y, config.ambientGlow, v -> config.ambientGlow = v);
+		if (config.ambientGlow) {
+			y = rowSlider(c, "ambientStrength", "artlyrics.option.ambient_strength", y, config.ambientStrength, 0.1f, 1f,
+					Math.round(config.ambientStrength * 100) + "%", v -> config.ambientStrength = round(v, 0.05f));
+		}
 		return y;
 	}
 
@@ -1175,6 +1188,7 @@ public final class SettingsUi {
 			y += areaH + 6;
 		}
 		y = rowToggle(c, "card", "artlyrics.option.song_card", y, config.songCard, v -> config.songCard = v);
+		y = rowToggle(c, "songToast", "artlyrics.option.song_toast", y, config.songToast, v -> config.songToast = v);
 		y = rowSelector(c, "cardStyle", "artlyrics.option.card_style", y, config.cardStyle.ordinal(),
 				labels(ArtlyricsConfig.CardStyle.values(), k -> k.translationKey()), i -> config.cardStyle = ArtlyricsConfig.CardStyle.values()[i]);
 		if (config.cardStyle == ArtlyricsConfig.CardStyle.PLAYER) {

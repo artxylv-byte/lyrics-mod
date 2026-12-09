@@ -3,8 +3,6 @@ package com.artlyrics.render;
 import com.artlyrics.Artlyrics;
 import com.artlyrics.config.ArtlyricsConfig;
 import com.artlyrics.config.Palette;
-import com.artlyrics.lyrics.LyricLine;
-import com.artlyrics.lyrics.Lyrics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.ARGB;
@@ -19,8 +17,6 @@ public final class ArmorLooks {
 	private static final int FULL_BRIGHT = 0xF000F0;
 
 	private static boolean active;
-	private static long pulseNanos;
-	private static float pulse;
 
 	private ArmorLooks() {
 	}
@@ -100,34 +96,7 @@ public final class ArmorLooks {
 		};
 	}
 
-	/** 1 just as a word is sung, fading over a fifth of a second; 0 when nothing is being sung. */
 	static float pulse() {
-		long now = System.nanoTime();
-		if (now - pulseNanos < 4_000_000L) {
-			return pulse; // worked out already this frame
-		}
-		pulseNanos = now;
-		pulse = 0f;
-		Artlyrics mod = Artlyrics.get();
-		if (mod == null || mod.tracker().track() == null || !mod.tracker().track().playing()) {
-			return pulse;
-		}
-		Lyrics lyrics = mod.lyrics().lyrics();
-		if (lyrics == null) {
-			return pulse;
-		}
-		long t = mod.lyricsTimeMs();
-		int index = lyrics.lineIndexAt(t);
-		if (index < 0) {
-			return pulse;
-		}
-		LyricLine line = lyrics.lines().get(index);
-		int word = line.wordIndexAt(t);
-		long start = word >= 0 ? line.words().get(word).startMs() : line.startMs();
-		long age = t - start;
-		if (age >= 0 && age < 1500) {
-			pulse = (float) Math.exp(-age / 200.0);
-		}
-		return pulse;
+		return Beat.pulse();
 	}
 }

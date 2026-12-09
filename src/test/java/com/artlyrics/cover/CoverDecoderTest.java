@@ -71,4 +71,14 @@ class CoverDecoderTest {
 		assertNotNull(img);
 		assertTrue(img.frameCount() > 10);
 	}
+
+	@Test
+	void wideThumbnailsAreCutToTheirMiddleSquare() {
+		java.awt.image.BufferedImage wide = new java.awt.image.BufferedImage(320, 180, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		java.awt.image.BufferedImage square = CoverDecoder.squared(wide);
+		org.junit.jupiter.api.Assertions.assertEquals(180, square.getWidth());
+		org.junit.jupiter.api.Assertions.assertEquals(180, square.getHeight());
+		java.awt.image.BufferedImage cover = new java.awt.image.BufferedImage(300, 290, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		org.junit.jupiter.api.Assertions.assertSame(cover, CoverDecoder.squared(cover));
+	}
 }

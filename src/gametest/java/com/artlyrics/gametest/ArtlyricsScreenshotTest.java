@@ -346,6 +346,24 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 					});
 		}
 
+		// Countdown dots in the demo's instrumental break, the song pop-up and the screen glow.
+		shot(context, "17a-countdown-sky", 36_800, -14f, c -> c.apply(Look.STARLIGHT));
+		shot(context, "17b-countdown-hover", 35_900, 4f, c -> {
+			c.apply(Look.NEON);
+			c.displayMode = ArtlyricsConfig.DisplayMode.HOVER;
+		});
+		shot(context, "17c-screen-glow", 9_300, -14f, c -> {
+			c.apply(Look.NORTHERN);
+			c.ambientGlow = true;
+			c.ambientStrength = 1f;
+		});
+		context.runOnClient(client -> {
+			Artlyrics.get().config().ambientGlow = false;
+			com.artlyrics.render.ExtrasHud.INSTANCE.showToastAgain();
+		});
+		context.waitTicks(12);
+		context.takeScreenshot("17d-song-pop-up");
+
 		// Fight mode: the lyrics move up and fade, the sky dims.
 		shot(context, "15a-fight-mode", 4_200, -14f, c -> {
 			c.apply(Look.STARLIGHT);
@@ -466,6 +484,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			c.fireLower = 0f;
 			c.shieldSize = 1f;
 			c.totemSize = 1f;
+			c.ambientGlow = false;
 			setup.accept(c);
 			mod.settingsChanged();
 

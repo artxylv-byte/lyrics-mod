@@ -134,7 +134,9 @@ public final class ArtlyricsConfig {
 
 	/** How much work the sky shader does per pixel. */
 	public enum SkyDetail {
-		LOW, MEDIUM, HIGH;
+		LOW, MEDIUM, HIGH,
+		/** Follows the frame rate: less detail when the game runs slowly. */
+		AUTO;
 
 		public String translationKey() {
 			return "artlyrics.sky_detail." + name().toLowerCase(Locale.ROOT);
@@ -282,6 +284,8 @@ public final class ArtlyricsConfig {
 	public int offsetMs = 0;
 	/** Show each line complete as soon as it starts, instead of word by word. */
 	public boolean wholeLine = false;
+	/** Dots that count down to the next line after a long break in the singing. */
+	public boolean countdown = true;
 	/** Show the next line faintly under the current one. */
 	public boolean nextLinePreview = false;
 	/** How visible the next-line preview is. */
@@ -329,6 +333,11 @@ public final class ArtlyricsConfig {
 
 	// --- Song card ----------------------------------------------------------------------------------------
 	public boolean songCard = true;
+	/** A pop-up with the cover and title when a new song starts. */
+	public boolean songToast = true;
+	/** A soft glow around the screen's edges in the song's colors that brightens with every sung word. */
+	public boolean ambientGlow = false;
+	public float ambientStrength = 0.6f;
 	public CardCorner cardCorner = CardCorner.TOP_LEFT;
 	public float cardScale = 1.0f;
 	public float cardOpacity = 0.75f;
@@ -454,7 +463,7 @@ public final class ArtlyricsConfig {
 	public boolean skyNightOnly = false;
 	public float skyIntensity = 1.0f;
 	/** How much detail the sky shader works out (more uses the graphics card harder). */
-	public SkyDetail skyDetail = SkyDetail.HIGH;
+	public SkyDetail skyDetail = SkyDetail.AUTO;
 	/** How fast the sky moves (0 = still). */
 	public float skySpeed = 1.0f;
 	public boolean skyStars = true;
@@ -598,6 +607,7 @@ public final class ArtlyricsConfig {
 		shieldSize = clamp(shieldSize, 0.4f, 1f, d.shieldSize);
 		totemSize = clamp(totemSize, 0.2f, 1f, d.totemSize);
 		fightSeconds = clamp(fightSeconds, 2f, 20f, d.fightSeconds);
+		ambientStrength = clamp(ambientStrength, 0.1f, 1f, d.ambientStrength);
 		cardScale = clamp(cardScale, 0.6f, 1.6f, d.cardScale);
 		cardOpacity = clamp(cardOpacity, 0.2f, 1f, d.cardOpacity);
 		previewOpacity = clamp(previewOpacity, 0.15f, 0.8f, d.previewOpacity);

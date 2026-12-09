@@ -85,18 +85,25 @@ abstract class PollingMediaSource implements MediaSource {
 		}
 	}
 
-	/** Picks the player to follow: playing beats paused, and the preferred player wins ties. */
+	/**
+	 * Picks the player to follow: playing beats paused, and the preferred player wins ties. The preference can list
+	 * several names, best first, separated by "|" ("youtube|chrome|firefox").
+	 */
 	static @Nullable NowPlaying choose(List<NowPlaying> players, String preferred) {
-		String pref = preferred == null ? "" : preferred.toLowerCase(Locale.ROOT);
+		String[] prefs = (preferred == null ? "" : preferred.toLowerCase(Locale.ROOT)).split("\\|");
 		NowPlaying best = null;
 		int bestScore = Integer.MIN_VALUE;
 		for (NowPlaying p : players) {
 			int score = 0;
 			if (p.playing()) {
-				score += 10;
+				score += 100;
 			}
-			if (!pref.isEmpty() && p.player().toLowerCase(Locale.ROOT).contains(pref)) {
-				score += 5;
+			String name = p.player().toLowerCase(Locale.ROOT);
+			for (int i = 0; i < prefs.length; i++) {
+				if (!prefs[i].isBlank() && name.contains(prefs[i].strip())) {
+					score += 50 - i; // earlier names in the list count for more
+					break;
+				}
 			}
 			if (score > bestScore) {
 				bestScore = score;

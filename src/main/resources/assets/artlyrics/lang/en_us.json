@@ -505,5 +505,16 @@
   "artlyrics.card_style.tape": "Tape",
   "artlyrics.card_style.polaroid": "Photo",
   "artlyrics.card_style.neon": "Neon",
-  "artlyrics.card_style.wave": "Wave"
+  "artlyrics.card_style.wave": "Wave",
+  "artlyrics.player.youtube_music": "YouTube Music",
+  "artlyrics.sky_detail.auto": "Auto",
+  "artlyrics.option.countdown": "Countdown dots",
+  "artlyrics.option.countdown.desc": "Dots count down to the singing after a long break",
+  "artlyrics.option.song_toast": "Song pop-up",
+  "artlyrics.option.song_toast.desc": "Shows the cover and title when a new song starts",
+  "artlyrics.toast.now_playing": "Now playing",
+  "artlyrics.ui.section.screen_glow": "Screen glow",
+  "artlyrics.option.ambient_glow": "Screen glow",
+  "artlyrics.option.ambient_glow.desc": "The screen's edges glow in the song's colors, with every word",
+  "artlyrics.option.ambient_strength": "Glow strength"
 }

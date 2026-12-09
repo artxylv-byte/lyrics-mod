@@ -28,6 +28,8 @@ final class WindowsMediaSource implements MediaSource {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Artlyrics");
 	private static final String SCRIPT_RESOURCE = "/artlyrics/media-windows.ps1";
 	private static final int MAX_QUICK_FAILURES = 5;
+	/** The id of YouTube Music's web app when it's installed from the browser. */
+	static final String YOUTUBE_MUSIC_WEB_APP = "cinhimbnkkaeohfgghhklpknlkffjgod";
 
 	private final Path scriptPath;
 	private final Path coverDir;
@@ -207,6 +209,16 @@ final class WindowsMediaSource implements MediaSource {
 		String lower = a.toLowerCase(Locale.ROOT);
 		if (lower.contains("spotify")) {
 			return "Spotify";
+		}
+		// YouTube Music's desktop apps, and its web app installed from Chrome or Edge.
+		if (lower.contains("youtube") || lower.contains(YOUTUBE_MUSIC_WEB_APP)) {
+			return "YouTube Music";
+		}
+		if (lower.contains("brave")) {
+			return "Brave";
+		}
+		if (lower.contains("opera")) {
+			return "Opera";
 		}
 		if (lower.contains("msedge")) {
 			return "Edge";

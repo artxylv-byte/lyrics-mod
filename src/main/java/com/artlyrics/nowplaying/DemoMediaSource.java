@@ -9,7 +9,7 @@ public final class DemoMediaSource implements MediaSource {
 	public static final String PLAYER = "Artlyrics";
 	public static final String TITLE = "Written in the Sky";
 	public static final String ARTIST = "Artlyrics Demo";
-	public static final long DURATION_MS = 32_000;
+	public static final long DURATION_MS = 44_000;
 
 	private long startNanos = System.nanoTime();
 	/** Position the demo is frozen at, or -1 while it plays. */

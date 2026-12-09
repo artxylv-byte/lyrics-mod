@@ -65,6 +65,9 @@ public final class SkyLyricsRenderer {
 	private static final float FALL_S = 1.6f;
 	private static final float REFORM_AT_S = 0.85f;
 	private static final float REFORM_S = 0.55f;
+	/** Countdown dots: shown this long before a line, after a break in the singing at least {@link #BREAK_MS} long. */
+	private static final long COUNTDOWN_MS = 3000;
+	private static final long BREAK_MS = 5000;
 
 	private static final int[][] RING_1 = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
 	private static final float[][] RING_2 = {{-2, 0}, {2, 0}, {0, -2}, {0, 2}, {-1.4f, -1.4f}, {1.4f, -1.4f}, {-1.4f, 1.4f}, {1.4f, 1.4f}};
@@ -85,6 +88,11 @@ public final class SkyLyricsRenderer {
 	private float fight;
 	/** The FPS boost is turning Artlyrics' own effects down. */
 	private boolean lightEffects;
+	/** Where on screen the skywriting is this frame, so the sky shader only works there. */
+	private final ScreenBounds bounds = new ScreenBounds();
+	private boolean collectBounds;
+	/** Whether countdown dots were drawn this frame. */
+	private boolean countdownShown;
 
 	private static final class ShownLine {
 		final Lyrics lyrics;
@@ -154,20 +162,33 @@ public final class SkyLyricsRenderer {
 			return;
 		}
 		drawnInSky = true;
+		int[] size = SkyTextGpu.screenSize();
+		float fov = Mc.fovDegrees(mc);
+		bounds.begin(SkyTextGpu.viewMatrix(), fov, size[0] / (float) Math.max(1, size[1]));
+		if (mc.player != null && (mc.player.hurtTime > 0 || mc.player.hasEffect(net.minecraft.world.effect.MobEffects.NAUSEA))) {
+			bounds.addFull(); // the view tilts and wobbles in ways the area can't follow
+		}
+		collectBounds = true;
 		WorldText layer = SkyTextGpu.begin();
 		try {
 			draw(new PoseStack(), layer, true);
 		} finally {
 			SkyTextGpu.end();
+			collectBounds = false;
 		}
-		if (shown.isEmpty()) {
+		if (shown.isEmpty() && !countdownShown) {
 			return;
 		}
+		// Room around the words for their light (and Ember's flames, Aurora's curtains), plus the view's bobbing.
+		float tanY = (float) Math.tan(Math.toRadians(Math.max(1f, fov)) / 2.0);
+		float screenPxPerFontPx = SKY_RADIANS_PER_PX * config.size * size[1] * 0.5f / tanY;
+		float margin = 16f * screenPxPerFontPx * 1.3f + 0.04f * Math.max(size[0], size[1]);
+		int[] area = bounds.pixels(size[0], size[1], margin);
 		float glow = config.textEffect == ArtlyricsConfig.TextEffect.GLOW ? config.glowStrength : 0.3f;
 		float daylight = 1f - SkyTheme.nightAmount(Mc.dayTime(mc.level));
 		double seconds = (System.nanoTime() / 1e9) % 3600.0;
 		float shadow = config.textEffect == ArtlyricsConfig.TextEffect.SHADOW ? 1f : 0f;
-		SkyTextGpu.composite((float) seconds, config.skyLook.ordinal(), glow, daylight, SKY_RADIANS_PER_PX * config.size, shadow);
+		SkyTextGpu.composite((float) seconds, config.skyLook.ordinal(), glow, daylight, SKY_RADIANS_PER_PX * config.size, shadow, area);
 	}
 
 	/** Draws the lyrics; called from the main world pass with camera-relative positions. */
@@ -179,6 +200,7 @@ public final class SkyLyricsRenderer {
 	}
 
 	private void draw(PoseStack poseStack, WorldText out, boolean intoSky) {
+		countdownShown = false;
 		Artlyrics mod = Artlyrics.get();
 		Minecraft mc = Minecraft.getInstance();
 		if (mod == null || mc.level == null) {
@@ -212,6 +234,7 @@ public final class SkyLyricsRenderer {
 		if (config.displayMode == ArtlyricsConfig.DisplayMode.SKYWRITING) {
 			followView(camera, dt, config);
 		}
+		countdownShown = drawCountdown(mod, config, camera, timeMs, poseStack, out, mc.font, intoSky, now / 1e9);
 		if (shown.isEmpty()) {
 			return;
 		}
@@ -293,6 +316,108 @@ public final class SkyLyricsRenderer {
 		}
 	}
 
+	/**
+	 * The line that starts within {@link #COUNTDOWN_MS} of {@code timeMs} after a break in the singing of at least
+	 * {@link #BREAK_MS} (or the song's intro), or -1.
+	 */
+	static int nextAfterBreak(Lyrics lyrics, long timeMs) {
+		List<LyricLine> lines = lyrics.lines();
+		int next = -1;
+		for (int i = Math.max(0, lyrics.lineIndexAt(timeMs)); i < lines.size(); i++) {
+			if (!lines.get(i).isBlank() && lines.get(i).startMs() > timeMs) {
+				next = i;
+				break;
+			}
+		}
+		if (next < 0) {
+			return -1;
+		}
+		long nextStart = lines.get(next).startMs();
+		long left = nextStart - timeMs - (long) LEAD_MS;
+		if (left <= 0 || left > COUNTDOWN_MS) {
+			return -1;
+		}
+		long breakStart = 0;
+		for (int i = next - 1; i >= 0; i--) {
+			if (!lines.get(i).isBlank()) {
+				breakStart = lines.get(i).endMs();
+				break;
+			}
+		}
+		return nextStart - breakStart < BREAK_MS ? -1 : next;
+	}
+
+	/** Small, repeatable variation so consecutive lines don't stack exactly on top of each other. */
+	private static float jitterYaw(ArtlyricsConfig config, int index) {
+		return config.scatter ? ((index * 37) % 17 - 8) * 0.9f : 0f;
+	}
+
+	private static float jitterElev(ArtlyricsConfig config, int index) {
+		return config.scatter ? ((index * 53) % 9 - 4) * 0.7f : 0f;
+	}
+
+	/**
+	 * After a long break in the singing (or the song's intro), three dots where the next line will be written, going
+	 * out one by one as it comes, like a karaoke countdown. Returns whether they were drawn.
+	 */
+	private boolean drawCountdown(Artlyrics mod, ArtlyricsConfig config, Camera camera, long timeMs, PoseStack poseStack, WorldText out,
+								  Font font, boolean intoSky, double seconds) {
+		Lyrics lyrics = mod.lyrics().lyrics();
+		if (!config.countdown || lyrics == null || mod.tracker().track() == null || config.animation == ArtlyricsConfig.Animation.SPOTLIGHT) {
+			return false;
+		}
+		for (ShownLine s : shown) {
+			if (!s.leaving()) {
+				return false; // a line is up
+			}
+		}
+		int next = nextAfterBreak(lyrics, timeMs);
+		if (next < 0) {
+			return false;
+		}
+		long left = lyrics.lines().get(next).startMs() - timeMs - (long) LEAD_MS;
+
+		boolean sky = config.displayMode == ArtlyricsConfig.DisplayMode.SKYWRITING;
+		Frame f = new Frame();
+		f.sky = sky;
+		f.poseStack = poseStack;
+		f.out = out;
+		f.font = font;
+		f.shaderGlow = intoSky;
+		f.radPerPx = (sky ? SKY_RADIANS_PER_PX : HOVER_RADIANS_PER_PX) * config.size;
+		f.yaw = sky ? Mc.cameraYaw(camera) + jitterYaw(config, next) : hoverYaw;
+		f.elev = (sky ? config.skyHeight + jitterElev(config, next) : hoverElev) + fight * (sky ? 16f : 11f);
+		f.distance = sky ? skyDistance(config) : config.hoverDistance;
+		f.effect = config.textEffect;
+		f.glow = config.glowStrength;
+		f.effectColor = config.effectColor;
+		Palette palette = config.palette();
+		f.accentRgb = palette.accent();
+
+		float remaining = left / 1000f; // 3 .. 0
+		float appear = Easing.inOutSine(Easing.clamp01((COUNTDOWN_MS - left) / 350f));
+		Component dot = Component.literal("●");
+		float dotW = font.width(dot);
+		for (int k = 0; k < 3; k++) {
+			// The right-hand dot goes out first, the left one just as the singing starts.
+			float life = Easing.clamp01(remaining - (2 - k));
+			if (life <= 0f) {
+				continue;
+			}
+			float beat = 1f + 0.22f * (float) Math.pow(1f - (remaining % 1f), 3);
+			float scale = 1.5f * (0.6f + 0.4f * Easing.outCubic(life)) * beat;
+			Matrix4f matrix = SkyGeometry.wordMatrix(poseStack.last().pose(), f.yaw, f.elev, f.distance, 0f, f.distance * f.radPerPx)
+					.translate((k - 1) * 16f, 0f, 0f)
+					.scale(scale, scale, 1f);
+			if (collectBounds) {
+				bounds.add(matrix, -dotW, -10f, dotW, 10f);
+			}
+			int rgb = palette.colorAt(k / 2f, seconds);
+			emit(f, dot, -dotW / 2f, -4.5f, matrix, Easing.inOutSine(life) * appear * config.opacity * (1f - 0.55f * fight), rgb);
+		}
+		return true;
+	}
+
 	/** A hit: the letters of the lines being shown fall out of the sky, and the lines build up again after. */
 	private void knockDown(long now, long timeMs) {
 		for (ShownLine s : shown) {
@@ -334,13 +459,8 @@ public final class SkyLyricsRenderer {
 		}
 
 		if (line != null && !alreadyShown) {
-			float jitterYaw = 0f;
-			float jitterElev = 0f;
-			if (config.scatter) {
-				// Small, repeatable variation so consecutive lines don't stack exactly on top of each other.
-				jitterYaw = ((index * 37) % 17 - 8) * 0.9f;
-				jitterElev = ((index * 53) % 9 - 4) * 0.7f;
-			}
+			float jitterYaw = jitterYaw(config, index);
+			float jitterElev = jitterElev(config, index);
 			shown.add(new ShownLine(lyrics, index, line, Mc.cameraYaw(camera) + jitterYaw, jitterYaw, config.skyHeight + jitterElev));
 		}
 
@@ -538,6 +658,9 @@ public final class SkyLyricsRenderer {
 		if (fade * alpha <= 0.01f) {
 			return;
 		}
+		if (collectBounds) {
+			bounds.addFull(); // letters fly all over
+		}
 		// A quick flash of white on the hit.
 		float flash = 1f - Easing.clamp01(t / 0.2f);
 		LineLayout layout = s.layout;
@@ -630,6 +753,10 @@ public final class SkyLyricsRenderer {
 	private void drawDecorations(HolidayFinder.Active holiday, LineLayout layout, Frame f, float baseAlpha, double seconds) {
 		float boxW = layout.width() + 60f;
 		float boxH = layout.height() + 44f;
+		if (collectBounds) {
+			bounds.add(SkyGeometry.wordMatrix(f.poseStack.last().pose(), f.yaw, f.elev, f.distance, 0f, f.distance * f.radPerPx),
+					-boxW / 2f - 10f, -boxH / 2f - 10f, boxW / 2f + 10f, boxH / 2f + 10f);
+		}
 		int count = f.sky ? 14 : 10;
 		boolean seeThrough = !f.sky;
 		for (Decorations.Piece p : Decorations.at(holiday.theme(), holiday.decorationColors(), count, seconds, boxW, boxH)) {
@@ -718,6 +845,9 @@ public final class SkyLyricsRenderer {
 			matrix.rotateZ(-(float) Math.atan(slope) * 0.8f);
 		}
 		matrix.scale(scale, scale, 1f);
+		if (collectBounds) {
+			bounds.add(matrix, -box.width() / 2f - 2f, -14f, box.width() / 2f + 2f, 10f);
+		}
 		emit(f, text, -box.width() / 2f + dx, -4.5f + risePx / scale, matrix, alpha, rgb);
 	}
 

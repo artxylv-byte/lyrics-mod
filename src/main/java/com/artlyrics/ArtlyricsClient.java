@@ -95,6 +95,7 @@ public final class ArtlyricsClient implements ClientModInitializer {
 			sky.render(pose, out); // behind the lyrics
 			renderer.render(pose, out);
 		});
+		Mc.addCanvasHud("extras", com.artlyrics.render.ExtrasHud.INSTANCE::draw); // under the song card
 		Mc.addHudElementBeforeChat("song_card", new SongCardHud());
 		Mc.addCanvasHud("pvp_hud", com.artlyrics.render.PvpHud.INSTANCE::draw);
 		com.artlyrics.pvp.FpsBoost boost = new com.artlyrics.pvp.FpsBoost();

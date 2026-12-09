@@ -17,6 +17,10 @@ out vec4 fragColor;
 void main() {
     vec3 d = normalize(viewDir);
     float px = max(length(dFdx(d)), length(dFdy(d)));
+    // Below the horizon the sky fades out completely (the land is drawn there): skip the work.
+    if (d.y < -0.12) {
+        discard;
+    }
     art_starsOn = SkyParams.w;
     vec4 sky = artlyrics_sky(d, int(SkyParams.y + 0.5), SkyParams.x, px, int(SkyParams2.y + 0.5), gl_FragCoord.xy);
     // Meet Minecraft's horizon (and the fog over distant land) smoothly, wider in daylight.

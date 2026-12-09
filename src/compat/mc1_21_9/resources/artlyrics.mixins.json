@@ -5,9 +5,10 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ChunkSectionsMixin",
-    "LevelRendererMixin",
     "EquipmentLayerRendererMixin",
+    "GameRendererAccessor",
     "ItemInHandRendererMixin",
+    "LevelRendererMixin",
     "ScreenEffectRendererMixin"
   ],
   "injectors": {

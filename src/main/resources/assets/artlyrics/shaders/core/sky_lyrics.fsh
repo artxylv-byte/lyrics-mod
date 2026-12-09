@@ -41,6 +41,10 @@ void main() {
     float day = LyricParams.w;
     vec2 uv = screenUv;
 
+    // Below the horizon the words sink out of sight (see the end): skip those pixels at once.
+    if (normalize(viewDir).y < -0.05) {
+        discard;
+    }
     // Most of the screen has no words near it: skip it quickly.
     vec4 probe = texture(Sampler0, uv) + ringAvg(uv, texel, 5.0 * fp, 0.2) + ringAvg(uv, texel, 10.0 * fp, 0.6);
     if (probe.a < 0.0015) {

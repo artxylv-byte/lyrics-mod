@@ -39,6 +39,42 @@ class NowPlayingTest {
 		assertEquals("Edge", WindowsMediaSource.playerName("MSEdge"));
 		assertEquals("Chrome", WindowsMediaSource.playerName("Chrome"));
 		assertEquals("vlc", WindowsMediaSource.playerName("vlc.exe"));
+		// YouTube Music's desktop apps and its web app installed from Chrome.
+		assertEquals("YouTube Music", WindowsMediaSource.playerName("com.github.th-ch.youtube-music"));
+		assertEquals("YouTube Music", WindowsMediaSource.playerName("Chrome._crx_cinhimbnkkaeohfgghhklpknlkffjgod"));
+		assertEquals("Brave", WindowsMediaSource.playerName("Brave"));
+	}
+
+	@Test
+	void youTubeMusicPreferenceTakesItsAppsThenBrowsers() {
+		String pref = "youtube|" + WindowsMediaSource.YOUTUBE_MUSIC_WEB_APP + "|chrom|msedge|edge|firefox|brave|opera";
+		NowPlaying spotify = new NowPlaying("Spotify", "spotify song", "", "", 0, 0, true, 0);
+		NowPlaying chrome = new NowPlaying("Chrome", "browser song", "", "", 0, 0, true, 0);
+		NowPlaying app = new NowPlaying("YouTube Music", "app song", "", "", 0, 0, true, 0);
+		NowPlaying appPaused = new NowPlaying("YouTube Music", "paused app song", "", "", 0, 0, false, 0);
+		assertEquals("browser song", PollingMediaSource.choose(List.of(spotify, chrome), pref).title());
+		assertEquals("app song", PollingMediaSource.choose(List.of(spotify, chrome, app), pref).title());
+		// Something playing still beats the preferred app on pause.
+		assertEquals("spotify song", PollingMediaSource.choose(List.of(appPaused, spotify), pref).title());
+	}
+
+	@Test
+	void playersWithoutATimelineCountOnlyWhilePlaying() {
+		FakeSource source = new FakeSource();
+		PlaybackTracker tracker = new PlaybackTracker(source);
+		source.np = new NowPlaying("Firefox", "Song", "Artist", "", 0, 0, true, 0);
+		tracker.frame(0);
+		for (int i = 1; i <= 100; i++) {
+			tracker.frame(i * 20 * MS); // 2 s of playing
+		}
+		long played = tracker.positionMs();
+		assertTrue(played >= 1_900 && played <= 2_100, "played " + played);
+		source.np = new NowPlaying("Firefox", "Song", "Artist", "", 0, 0, false, 2_000 * MS);
+		for (int i = 101; i <= 300; i++) {
+			tracker.frame(i * 20 * MS); // 4 s paused
+		}
+		long paused = tracker.positionMs();
+		assertTrue(Math.abs(paused - played) < 60, "moved while paused: " + played + " -> " + paused);
 	}
 
 	@Test

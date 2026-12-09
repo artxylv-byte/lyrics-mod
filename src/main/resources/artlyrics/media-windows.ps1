@@ -92,8 +92,12 @@ while ($true) {
         $sessions = @($manager.GetSessions())
         $pick = $null
         # 1) the preferred app if it's playing, 2) anything playing, 3) whatever Windows considers current.
-        foreach ($s in $sessions) {
-            if ($Prefer -and $s.SourceAppUserModelId -like "*$Prefer*" -and [int]$s.GetPlaybackInfo().PlaybackStatus -eq 4) { $pick = $s; break }
+        # The preference can list several names, best first: "youtube|chrome|msedge" (YouTube Music runs in browsers).
+        foreach ($p in @($Prefer -split '\|' | Where-Object { $_ })) {
+            foreach ($s in $sessions) {
+                if ($s.SourceAppUserModelId -like "*$p*" -and [int]$s.GetPlaybackInfo().PlaybackStatus -eq 4) { $pick = $s; break }
+            }
+            if ($null -ne $pick) { break }
         }
         if ($null -eq $pick) {
             foreach ($s in $sessions) {
@@ -124,9 +128,11 @@ while ($true) {
             }
         }
 
+        $idle = $true
         if ($null -eq $pick) {
             Emit @{ none = $true }
         } else {
+            $idle = [int]$pick.GetPlaybackInfo().PlaybackStatus -ne 4
             $props = Await ($pick.TryGetMediaPropertiesAsync()) $propsType
             $timeline = $pick.GetTimelineProperties()
 
@@ -174,10 +180,12 @@ while ($true) {
     } catch {
         Emit @{ error = "$($_.Exception.Message)" }
     }
-    # Wait for the next update, but wake up at once when a command arrives.
+    # Wait for the next update, but wake up at once when a command arrives. Nothing playing: look less often.
+    $wait = 400
+    try { if ($idle) { $wait = 1000 } } catch { }
     if ($null -ne $pendingCommand) {
-        try { $null = $pendingCommand.Wait(400) } catch { Start-Sleep -Milliseconds 400 }
+        try { $null = $pendingCommand.Wait($wait) } catch { Start-Sleep -Milliseconds $wait }
     } else {
-        Start-Sleep -Milliseconds 400
+        Start-Sleep -Milliseconds $wait
     }
 }
