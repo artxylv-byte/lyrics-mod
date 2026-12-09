@@ -22,6 +22,7 @@ import java.util.function.Consumer;
  */
 public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Artlyrics-GameTest");
+	private static volatile boolean scissorLeftOn;
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
@@ -40,6 +41,13 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			}
 			world.getServer().runCommand("time set 12600");
 			world.getServer().runCommand("weather clear");
+			// Renderers from other mods (Sodium's terrain) draw straight after the sky with whatever state is left:
+			// Artlyrics must leave no scissor behind, or they get cut to a rectangle.
+			context.runOnClient(client -> com.artlyrics.compat.Mc.onSkyStage(() -> {
+				if (org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_SCISSOR_TEST)) {
+					scissorLeftOn = true;
+				}
+			}));
 
 			shot(context, "01-starlight", 4200, -14f, c -> c.apply(Look.STARLIGHT));
 			shot(context, "02-starlight-mid-line", 2300, -14f, c -> c.apply(Look.STARLIGHT));
@@ -195,6 +203,9 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 				c.effectColor = ArtlyricsConfig.EffectColor.WHITE;
 			});
 			pvpShots(context, world);
+			if (scissorLeftOn) {
+				throw new AssertionError("The sky stage left the scissor test on (other mods' terrain would be cut off)");
+			}
 
 			context.runOnClient(client -> {
 				ArtlyricsConfig c = Artlyrics.get().config();

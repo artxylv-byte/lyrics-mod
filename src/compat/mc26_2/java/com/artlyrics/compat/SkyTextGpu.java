@@ -56,6 +56,7 @@ public final class SkyTextGpu {
 			.build();
 
 	private static TextureTarget layer;
+	private static GpuBuffer quad;
 	private static GpuBuffer params;
 	private static Boolean valid;
 	private static GpuBuffer noFog;
@@ -177,16 +178,19 @@ public final class SkyTextGpu {
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(() -> "Artlyrics sky lyrics", main.getColorTextureView(), Optional.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
 			pass.setPipeline(COMPOSITE);
-			if (area != null) {
-				// Only where the words are (see ScreenBounds); the rest of the screen has nothing to add.
-				pass.enableScissor(area[0], area[1], area[2], area[3]);
-			}
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("DynamicTransforms", transforms);
 			pass.setUniform("ArtlyricsLyrics", params);
 			pass.bindTexture("Sampler0", layer.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-			pass.setVertexBuffer(0, SkyGpu.screenTriangle().slice());
-			pass.draw(3, 1, 0, 0);
+			if (area == null) {
+				pass.setVertexBuffer(0, SkyGpu.screenTriangle().slice());
+				pass.draw(3, 1, 0, 0);
+			} else {
+				// Only where the words are (see ScreenBounds): a rectangle instead of the whole screen. (Not a scissor:
+				// that's state other mods' renderers, like Sodium's terrain, would keep drawing with.)
+				pass.setVertexBuffer(0, areaQuad(area).slice());
+				pass.draw(6, 1, 0, 0);
+			}
 		}
 	}
 
@@ -199,5 +203,27 @@ public final class SkyTextGpu {
 	/** The camera's rotation for the sky stage (what the composite works out directions with). */
 	public static Matrix4f viewMatrix() {
 		return RenderSystem.getModelViewMatrixCopy();
+	}
+
+	/** Two triangles covering just {@code area} ({x, y, width, height} in pixels from the bottom-left), in clip space. */
+	private static GpuBuffer areaQuad(int[] area) {
+		if (quad == null) {
+			quad = RenderSystem.getDevice().createBuffer(() -> "Artlyrics sky lyrics area", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_COPY_DST, 6 * 12);
+		}
+		int[] size = screenSize();
+		float x0 = area[0] * 2f / size[0] - 1f;
+		float x1 = (area[0] + area[2]) * 2f / size[0] - 1f;
+		float y0 = area[1] * 2f / size[1] - 1f;
+		float y1 = (area[1] + area[3]) * 2f / size[1] - 1f;
+		try (MemoryStack stack = MemoryStack.stackPush()) {
+			ByteBuffer data = stack.malloc(6 * 12).order(java.nio.ByteOrder.nativeOrder());
+			float[] corners = {x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1};
+			for (int i = 0; i < corners.length; i += 2) {
+				data.putFloat(corners[i]).putFloat(corners[i + 1]).putFloat(0f);
+			}
+			data.flip();
+			RenderSystem.getDevice().createCommandEncoder().writeToBuffer(quad.slice(), data);
+		}
+		return quad;
 	}
 }
