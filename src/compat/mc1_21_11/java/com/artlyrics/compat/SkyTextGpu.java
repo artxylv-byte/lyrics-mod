@@ -140,6 +140,8 @@ public final class SkyTextGpu {
 		GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
 				.writeTransform(RenderSystem.getModelViewMatrix(), new Vector4f(1f, 1f, 1f, 1f), new Vector3f(), new Matrix4f());
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		// Written before the pass opens: buffers can't be written while one is open.
+		GpuBuffer areaVertices = area == null ? null : areaQuad(area);
 		try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
 				.createRenderPass(() -> "Artlyrics sky lyrics", main.getColorTextureView(), OptionalInt.empty(), main.getDepthTextureView(), OptionalDouble.empty())) {
 			pass.setPipeline(COMPOSITE);
@@ -153,7 +155,7 @@ public final class SkyTextGpu {
 			} else {
 				// Only where the words are (see ScreenBounds): a rectangle instead of the whole screen. (Not a scissor:
 				// that's state other mods' renderers, like Sodium's terrain, would keep drawing with.)
-				pass.setVertexBuffer(0, areaQuad(area));
+				pass.setVertexBuffer(0, areaVertices);
 				pass.draw(0, 6);
 			}
 		}
