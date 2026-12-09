@@ -115,6 +115,15 @@ public interface UiHost {
 		return HudData.sample(now, id -> null);
 	}
 
+	/** The name of the other main menu (Toad's Visuals when it's installed, or Minecraft's). */
+	default String otherMenuName() {
+		return "Minecraft";
+	}
+
+	/** The main menu setting changed: it applies from the next time the menu opens. */
+	default void menuChoiceChanged() {
+	}
+
 	/** How visible the song card is on the HUD now: fight mode fades it (1 = normal). */
 	default float hudFade() {
 		return 1f;

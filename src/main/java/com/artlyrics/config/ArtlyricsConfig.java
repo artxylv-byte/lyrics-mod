@@ -259,6 +259,20 @@ public final class ArtlyricsConfig {
 		}
 	}
 
+	/** Which main menu the game opens with. */
+	public enum MenuChoice {
+		/** Ask every time the game starts. */
+		ASK,
+		/** The game's own main menu, as other mods (like Toad's Visuals) make it. */
+		OTHER,
+		/** Artlyrics' main menu: a live sky, what's playing and its lyrics. */
+		ARTLYRICS;
+
+		public String translationKey() {
+			return "artlyrics.main_menu." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
 	/** Where the song card sits. */
 	public enum CardCorner {
 		TOP_LEFT, TOP_CENTER, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT,
@@ -457,6 +471,13 @@ public final class ArtlyricsConfig {
 	public MenuTheme menuTheme = MenuTheme.DARK;
 	public EffectColor effectColor = EffectColor.AUTO;
 
+	// --- Main menu --------------------------------------------------------------------------------------------
+	public MenuChoice mainMenu = MenuChoice.ASK;
+	/** The sky behind Artlyrics' main menu. */
+	public com.artlyrics.sky.SkyTheme menuSky = com.artlyrics.sky.SkyTheme.VIOLET_CLOUDS;
+	/** Music notes drifting up behind the menu. */
+	public boolean menuNotes = true;
+
 	// --- Sky ------------------------------------------------------------------------------------------------
 	public com.artlyrics.sky.SkyTheme sky = com.artlyrics.sky.SkyTheme.NONE;
 	/** Show the sky only at night (it fades in at dusk). */
@@ -608,6 +629,8 @@ public final class ArtlyricsConfig {
 		totemSize = clamp(totemSize, 0.2f, 1f, d.totemSize);
 		fightSeconds = clamp(fightSeconds, 2f, 20f, d.fightSeconds);
 		ambientStrength = clamp(ambientStrength, 0.1f, 1f, d.ambientStrength);
+		if (mainMenu == null) mainMenu = d.mainMenu;
+		if (menuSky == null || menuSky == com.artlyrics.sky.SkyTheme.NONE) menuSky = d.menuSky;
 		cardScale = clamp(cardScale, 0.6f, 1.6f, d.cardScale);
 		cardOpacity = clamp(cardOpacity, 0.2f, 1f, d.cardOpacity);
 		previewOpacity = clamp(previewOpacity, 0.15f, 0.8f, d.previewOpacity);

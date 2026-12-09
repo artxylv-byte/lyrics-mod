@@ -56,6 +56,18 @@ lyrics drawn in the world around you.
   first; Look page).
 - **Demo song**: a short built-in song so you can try every look without playing music.
 
+## Main menu
+
+When the game starts, Artlyrics asks which main menu you want (tick **Remember my choice** to stop it asking; change it
+any time on the **Main menu** page under Extras):
+
+- **The other mods' menu**: Minecraft's title screen as your other mods make it (with Toad's Visuals installed, that's
+  Toad's Visuals' menu). Artlyrics stays out of the way.
+- **Artlyrics' menu**: a live animated sky with hills (pick which on the Main menu page), music notes drifting up, the
+  title in the song's colors with the line being sung as its splash, the game's buttons (Singleplayer, Multiplayer,
+  Realms, Mods, Options, Artlyrics, Quit), and what's playing: cover, progress, play/pause and skip, and the lyrics
+  lighting up word by word. A button in the corner switches to the other menu.
+
 ## Performance
 
 The animated skies and the skywriting are drawn by the graphics card and only where they can be seen: nothing is

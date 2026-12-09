@@ -217,4 +217,9 @@ public final class Mc {
 		float partialTick = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true);
 		return ((com.artlyrics.compat.mixin.GameRendererAccessor) mc.gameRenderer).artlyrics$getFov(camera(mc), partialTick, true);
 	}
+
+	/** Minecraft's options screen, coming back to {@code parent}. */
+	public static net.minecraft.client.gui.screens.Screen optionsScreen(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.screens.Screen parent) {
+		return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, mc.options);
+	}
 }

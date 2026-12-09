@@ -160,6 +160,38 @@ class SettingsUiPreviewTest {
 	}
 
 	@Test
+	void renderMainMenuAndChooser() throws Exception {
+		MainMenuUi.MenuHost menu = new MainMenuUi.MenuHost() {
+			public void singleplayer() { }
+			public void multiplayer() { }
+			public void realms() { }
+			public void options() { }
+			public void artlyrics() { }
+			public void quit() { }
+			public boolean hasMods() { return true; }
+			public void mods() { }
+			public void useOtherMenu() { }
+			public String otherMenuName() { return "Toad's Visuals"; }
+			public void choose(com.artlyrics.config.ArtlyricsConfig.MenuChoice choice, boolean remember) { }
+			public String gameVersion() { return "1.21.11"; }
+			public float beat() { return 0.6f; }
+		};
+		int[][] sizes = {{640, 360}, {W, H}, {427, 240}};
+		for (int[] size : sizes) {
+			for (boolean choosing : new boolean[] {false, true}) {
+				FakeHost host = new FakeHost();
+				host.config.mediaControls = true;
+				MainMenuUi ui = new MainMenuUi(host, menu, choosing);
+				JavaCanvas canvas = new JavaCanvas(size[0], size[1], SCALE);
+				ui.render(new JavaCanvas(size[0], size[1], 1), 300, 200, 1_000_000_000L);
+				ui.render(canvas, 300, 200, 2_000_000_000L);
+				canvas.save(OUT.resolve("main-menu-" + size[0] + (choosing ? "-chooser" : "") + ".png"));
+			}
+		}
+		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 0, "page-main-menu", W, H);
+	}
+
+	@Test
 	void renderMiniAndExpandedCards() throws Exception {
 		for (com.artlyrics.config.ArtlyricsConfig.CardStyle style : new com.artlyrics.config.ArtlyricsConfig.CardStyle[] {
 				com.artlyrics.config.ArtlyricsConfig.CardStyle.PILL, com.artlyrics.config.ArtlyricsConfig.CardStyle.PLAYER}) {

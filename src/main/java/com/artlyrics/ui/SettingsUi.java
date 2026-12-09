@@ -48,7 +48,7 @@ public final class SettingsUi {
 	public enum Page {
 		HOME("home", Tab.LYRICS), NOW_PLAYING("note", Tab.LYRICS), LYRICS("lyrics", Tab.LYRICS), LOOK("palette", Tab.LYRICS),
 		SKIES("sky", Tab.EXTRAS), HOLIDAYS("star", Tab.EXTRAS), PLACEMENT("compass", Tab.LYRICS), CARD("card", Tab.LYRICS),
-		MUSIC("headphones", Tab.EXTRAS), SOURCES("search", Tab.EXTRAS),
+		MUSIC("headphones", Tab.EXTRAS), SOURCES("search", Tab.EXTRAS), MAIN_MENU("home", Tab.EXTRAS),
 		FIGHTS("sword", Tab.PVP), PVP_HUD("keys", Tab.PVP), ARMOR("armor", Tab.PVP), BOOST("bolt", Tab.PVP), CLEAR_VIEW("eye", Tab.PVP);
 
 		final String icon;
@@ -286,6 +286,7 @@ public final class SettingsUi {
 			case ARMOR -> pageArmor(c, start);
 			case BOOST -> pageBoost(c, start);
 			case CLEAR_VIEW -> pageClearView(c, start);
+			case MAIN_MENU -> pageMainMenu(c, start);
 		};
 		c.unclip();
 		c.setAlpha(baseAlpha * open);
@@ -1214,6 +1215,41 @@ public final class SettingsUi {
 			}
 			y = rowToggle(c, "coverAnimate", "artlyrics.option.cover_animate", y, config.coverAnimate, v -> config.coverAnimate = v);
 		}
+		return y;
+	}
+
+	// ---- Main menu ----
+
+	private int pageMainMenu(Canvas c, int y) {
+		ArtlyricsConfig config = host.config();
+		// A preview: the menu's sky with its title.
+		int ph = 70;
+		if (!c.sky(config.menuSky.ordinal(), cx, y, cw, ph)) {
+			c.gradientV(cx, y, cx + cw, y + ph, 0xFF000000 | config.menuSky.zenith, 0xFF000000 | config.menuSky.horizon);
+		}
+		c.push();
+		c.translate(cx + 10, y + 12);
+		c.scale(2f);
+		c.text("MINECRAFT", TextFont.POSTER, 0, 0, 0xFF000000 | Palette.lerpRgb(config.palette().from(), 0xFFFFFF, 0.3f), true);
+		c.pop();
+		c.text(host.tr("artlyrics.menu.edition").toUpperCase(Locale.ROOT), UI, cx + 12, y + 34, Theme.accent(config.palette().from()), true);
+		y += ph + 6;
+		ArtlyricsConfig.MenuChoice[] choices = ArtlyricsConfig.MenuChoice.values();
+		String[] names = labels(choices, ArtlyricsConfig.MenuChoice::translationKey);
+		names[ArtlyricsConfig.MenuChoice.OTHER.ordinal()] = host.otherMenuName();
+		y = rowSelector(c, "mainMenu", "artlyrics.option.main_menu", y, config.mainMenu.ordinal(), names, i -> {
+			config.mainMenu = choices[i];
+			host.menuChoiceChanged();
+		});
+		com.artlyrics.sky.SkyTheme[] skies = com.artlyrics.sky.SkyTheme.values();
+		// Every sky but "none": the menu always has one.
+		String[] skyNames = new String[skies.length - 1];
+		for (int i = 1; i < skies.length; i++) {
+			skyNames[i - 1] = host.tr(skies[i].translationKey());
+		}
+		y = rowSelector(c, "menuSky", "artlyrics.option.menu_sky", y, Math.max(0, config.menuSky.ordinal() - 1), skyNames,
+				i -> config.menuSky = skies[i + 1]);
+		y = rowToggle(c, "menuNotes", "artlyrics.option.menu_notes", y, config.menuNotes, v -> config.menuNotes = v);
 		return y;
 	}
 

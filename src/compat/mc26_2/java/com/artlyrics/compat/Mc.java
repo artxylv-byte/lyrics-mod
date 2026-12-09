@@ -183,4 +183,9 @@ public final class Mc {
 	public static float fovDegrees(Minecraft mc) {
 		return camera(mc).getFov();
 	}
+
+	/** Minecraft's options screen, coming back to {@code parent}. */
+	public static net.minecraft.client.gui.screens.Screen optionsScreen(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.screens.Screen parent) {
+		return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, mc.options, false);
+	}
 }

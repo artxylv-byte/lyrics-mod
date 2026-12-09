@@ -31,6 +31,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			return; // fonts only, skip the slow world part
 		}
 		context.runOnClient(client -> client.options.renderDistance().set(5));
+		menuShots(context);
 
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			try {
@@ -266,6 +267,46 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			context.runOnClient(client -> Artlyrics.get().config().menuTheme = ArtlyricsConfig.MenuTheme.DARK);
 			context.setScreen(() -> null);
 		}
+	}
+
+	/**
+	 * The main menus: on the title screen the game first asks which menu to use; Artlyrics' menu has the sky, what's
+	 * playing and its lyrics; picking the other menu leaves Minecraft's title screen in place for its mods.
+	 */
+	private static void menuShots(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			com.artlyrics.screen.MainMenus.enabledInTests = true;
+			com.artlyrics.screen.MainMenus.forgetPick();
+			Artlyrics.get().config().mainMenu = ArtlyricsConfig.MenuChoice.ASK;
+			Artlyrics.get().config().menuSky = com.artlyrics.sky.SkyTheme.VIOLET_CLOUDS;
+			Artlyrics.get().tracker().seekDemo(2_600, false);
+		});
+		context.setScreen(net.minecraft.client.gui.screens.TitleScreen::new);
+		context.waitTicks(15);
+		context.runOnClient(client -> {
+			if (!(com.artlyrics.compat.Mc.screen(client) instanceof com.artlyrics.screen.ArtlyricsMenuScreen menu) || !menu.choosing()) {
+				throw new AssertionError("The title screen should have become the menu question, but it's " + com.artlyrics.compat.Mc.screen(client));
+			}
+		});
+		context.takeScreenshot("00a-menu-chooser");
+		context.runOnClient(client -> com.artlyrics.screen.MainMenus.choose(ArtlyricsConfig.MenuChoice.ARTLYRICS, false));
+		context.waitTicks(25);
+		context.runOnClient(client -> {
+			if (!(com.artlyrics.compat.Mc.screen(client) instanceof com.artlyrics.screen.ArtlyricsMenuScreen menu) || menu.choosing()) {
+				throw new AssertionError("Picking Artlyrics should show its menu, but it's " + com.artlyrics.compat.Mc.screen(client));
+			}
+		});
+		context.takeScreenshot("00b-artlyrics-menu");
+		context.runOnClient(client -> com.artlyrics.screen.MainMenus.choose(ArtlyricsConfig.MenuChoice.OTHER, false));
+		context.waitTicks(10);
+		context.runOnClient(client -> {
+			if (!(com.artlyrics.compat.Mc.screen(client) instanceof net.minecraft.client.gui.screens.TitleScreen)) {
+				throw new AssertionError("Picking the other menu should leave the title screen, but it's " + com.artlyrics.compat.Mc.screen(client));
+			}
+			com.artlyrics.screen.MainMenus.forgetPick();
+			com.artlyrics.screen.MainMenus.enabledInTests = false;
+		});
+		context.takeScreenshot("00c-other-menu");
 	}
 
 	/** Skywriting that follows you, falling lyrics, the armor display and looks, the PvP HUD and clear view. */

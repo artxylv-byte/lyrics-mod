@@ -9,6 +9,7 @@
     "GameRendererAccessor",
     "ItemInHandRendererMixin",
     "LevelRendererMixin",
+    "MinecraftScreenMixin",
     "ScreenEffectRendererMixin"
   ],
   "injectors": {

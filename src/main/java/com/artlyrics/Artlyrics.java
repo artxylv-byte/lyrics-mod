@@ -200,6 +200,16 @@ public final class Artlyrics {
 			}
 
 			@Override
+			public String otherMenuName() {
+				return com.artlyrics.screen.MainMenus.otherMenuName();
+			}
+
+			@Override
+			public void menuChoiceChanged() {
+				com.artlyrics.screen.MainMenus.forgetPick();
+			}
+
+			@Override
 			public float hudFade() {
 				return config.fightMode ? 1f - 0.65f * combat.fightAmount(config, System.nanoTime()) : 1f;
 			}
