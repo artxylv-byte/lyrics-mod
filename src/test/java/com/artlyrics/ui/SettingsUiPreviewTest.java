@@ -495,7 +495,7 @@ class SettingsUiPreviewTest {
 
 		@Override
 		public String version() {
-			return "1.1.0";
+			return "1.16.0";
 		}
 
 		@Override
