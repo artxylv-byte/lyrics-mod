@@ -273,6 +273,18 @@ public final class ArtlyricsConfig {
 		}
 	}
 
+	/** What's behind Artlyrics' main menu. */
+	public enum MenuBackground {
+		/** Minecraft's spinning panorama (a resource pack's, when one brings its own). */
+		PANORAMA,
+		/** One of Artlyrics' live skies ({@link #menuSky}). */
+		SKY;
+
+		public String translationKey() {
+			return "artlyrics.menu_background." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
 	/** Where the song card sits. */
 	public enum CardCorner {
 		TOP_LEFT, TOP_CENTER, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT,
@@ -477,6 +489,13 @@ public final class ArtlyricsConfig {
 	public com.artlyrics.sky.SkyTheme menuSky = com.artlyrics.sky.SkyTheme.VIOLET_CLOUDS;
 	/** Music notes drifting up behind the menu. */
 	public boolean menuNotes = true;
+	/** Behind the main menu: the panorama or a live sky. */
+	public MenuBackground menuBackground = MenuBackground.PANORAMA;
+	/**
+	 * The other main menus (mods and resource packs) there were when {@link #mainMenu} was last picked, so a new one
+	 * brings the question back. Comma separated ids, e.g. {@code "mod:toadsvisuals,pack:file/Faithful.zip"}.
+	 */
+	public String menuSourcesSeen = "";
 
 	// --- Sky ------------------------------------------------------------------------------------------------
 	public com.artlyrics.sky.SkyTheme sky = com.artlyrics.sky.SkyTheme.NONE;
@@ -630,6 +649,8 @@ public final class ArtlyricsConfig {
 		fightSeconds = clamp(fightSeconds, 2f, 20f, d.fightSeconds);
 		ambientStrength = clamp(ambientStrength, 0.1f, 1f, d.ambientStrength);
 		if (mainMenu == null) mainMenu = d.mainMenu;
+		if (menuBackground == null) menuBackground = d.menuBackground;
+		if (menuSourcesSeen == null) menuSourcesSeen = "";
 		if (menuSky == null || menuSky == com.artlyrics.sky.SkyTheme.NONE) menuSky = d.menuSky;
 		cardScale = clamp(cardScale, 0.6f, 1.6f, d.cardScale);
 		cardOpacity = clamp(cardOpacity, 0.2f, 1f, d.cardOpacity);

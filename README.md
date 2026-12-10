@@ -58,15 +58,26 @@ lyrics drawn in the world around you.
 
 ## Main menu
 
-When the game starts, Artlyrics asks which main menu you want (tick **Remember my choice** to stop it asking; change it
-any time on the **Main menu** page under Extras):
+When the game starts, Artlyrics asks which main menu you want. Each choice shows a small live preview; tick
+**Remember my choice** to stop it asking, and change it any time on the **Main menu** page under Extras:
 
-- **The other mods' menu**: Minecraft's title screen as your other mods make it (with Toad's Visuals installed, that's
-  Toad's Visuals' menu). Artlyrics stays out of the way.
-- **Artlyrics' menu**: a live animated sky with hills (pick which on the Main menu page), music notes drifting up, the
-  title in the song's colors with the line being sung as its splash, the game's buttons (Singleplayer, Multiplayer,
-  Realms, Mods, Options, Artlyrics, Quit), and what's playing: cover, progress, play/pause and skip, and the lyrics
-  lighting up word by word. A button in the corner switches to the other menu.
+- **The other menu**: Minecraft's title screen as your other mods and resource packs make it. Artlyrics stays out
+  of the way.
+- **Artlyrics' menu**: Minecraft's own menu, kept true to the game, with more in it:
+  - the spinning panorama (or one of Artlyrics' animated skies), the real Minecraft logo with an **Artlyrics
+    Edition** badge underneath, and a tilted yellow splash that's about the song you're playing;
+  - the game's buttons in their usual places (Singleplayer, Multiplayer, Realms, Mods, Artlyrics, Options, Quit,
+    Language and Accessibility), with keyboard control (Tab, the arrow keys and Enter);
+  - your face and name in the top left (click for skin settings), and the version and credits along the bottom;
+  - the song's lyrics along the bottom like subtitles, lighting up word by word and sliding up line by line, with
+    the cover, play/pause and skip when you point at them, and dots counting down through the gaps;
+  - note particles in Minecraft's note colors, one for every sung word.
+  The link in the top right switches to the other menu for now.
+
+**Other custom menus.** Artlyrics looks for other mods that bring their own main menu (Toad's Visuals, FancyMenu, and
+any mod that says it replaces the title screen) and for resource packs that change the title screen's logo or
+panorama. They're listed on the Main menu page, and when a new one is added the game asks again which menu to open
+with, even if you told it to remember your choice.
 
 ## Performance
 

@@ -120,6 +120,11 @@ public interface UiHost {
 		return "Minecraft";
 	}
 
+	/** The other main menus found in the game (menu mods, resource packs with their own title screen). */
+	default java.util.List<MenuSource> otherMenus() {
+		return java.util.List.of();
+	}
+
 	/** The main menu setting changed: it applies from the next time the menu opens. */
 	default void menuChoiceChanged() {
 	}

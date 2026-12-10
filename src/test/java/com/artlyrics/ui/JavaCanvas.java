@@ -251,6 +251,288 @@ final class JavaCanvas implements Canvas {
 		g.setComposite(AlphaComposite.SrcOver);
 	}
 
+	// ---- Textures, the panorama, blur ----------------------------------------------------------------------------
+
+	private static final Map<String, java.util.Optional<BufferedImage>> TEXTURES = new HashMap<>();
+	private static Map<String, String> assetIndex;
+
+	/** A texture by id: from the jar, or (for the panorama and other downloaded assets) from Loom's asset cache. */
+	static synchronized BufferedImage asset(String id) {
+		return TEXTURES.computeIfAbsent(id, k -> {
+			String ns = k.contains(":") ? k.substring(0, k.indexOf(':')) : "minecraft";
+			String path = k.substring(k.indexOf(':') + 1);
+			BufferedImage img = readImage("/assets/" + ns + "/" + path);
+			if (img == null || img.getWidth() <= 1) {
+				BufferedImage indexed = indexedAsset(ns + "/" + path);
+				if (indexed != null) {
+					img = indexed;
+				}
+			}
+			return java.util.Optional.ofNullable(img);
+		}).orElse(null);
+	}
+
+	private static BufferedImage indexedAsset(String name) {
+		if (assetIndex == null) {
+			assetIndex = new HashMap<>();
+			Path root = Path.of(System.getProperty("user.home"), ".gradle", "caches", "fabric-loom", "assets");
+			try (java.util.stream.Stream<Path> files = Files.list(root.resolve("indexes"))) {
+				Path index = files.filter(f -> f.getFileName().toString().startsWith("1.21.11"))
+						.findFirst().orElse(null);
+				if (index != null) {
+					JsonObject objects = JsonParser.parseString(Files.readString(index)).getAsJsonObject().getAsJsonObject("objects");
+					for (Map.Entry<String, JsonElement> e : objects.entrySet()) {
+						assetIndex.put(e.getKey(), e.getValue().getAsJsonObject().get("hash").getAsString());
+					}
+				}
+			} catch (IOException | RuntimeException e) {
+				// No asset cache: placeholders it is.
+			}
+		}
+		String hash = assetIndex.get(name);
+		if (hash == null) {
+			return null;
+		}
+		Path file = Path.of(System.getProperty("user.home"), ".gradle", "caches", "fabric-loom", "assets", "objects", hash.substring(0, 2), hash);
+		try {
+			return ImageIO.read(file.toFile());
+		} catch (IOException e) {
+			return null;
+		}
+	}
+
+	private void drawTinted(BufferedImage src, int sx, int sy, int sw, int sh, float dx, float dy, float dw, float dh, int argb) {
+		sx = Math.max(0, Math.min(src.getWidth() - 1, sx));
+		sy = Math.max(0, Math.min(src.getHeight() - 1, sy));
+		sw = Math.max(1, Math.min(src.getWidth() - sx, sw));
+		sh = Math.max(1, Math.min(src.getHeight() - sy, sh));
+		BufferedImage part = new BufferedImage(sw, sh, BufferedImage.TYPE_INT_ARGB);
+		int tr = (argb >> 16) & 0xFF;
+		int tg = (argb >> 8) & 0xFF;
+		int tb = argb & 0xFF;
+		for (int y = 0; y < sh; y++) {
+			for (int x = 0; x < sw; x++) {
+				int p = src.getRGB(sx + x, sy + y);
+				int a = p >>> 24;
+				int r = ((p >> 16) & 0xFF) * tr / 255;
+				int gg = ((p >> 8) & 0xFF) * tg / 255;
+				int b = (p & 0xFF) * tb / 255;
+				part.setRGB(x, y, (a << 24) | (r << 16) | (gg << 8) | b);
+			}
+		}
+		float a = Math.max(0f, Math.min(1f, alpha * ((argb >>> 24) / 255f)));
+		java.awt.Composite old = g.getComposite();
+		g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a));
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+		AffineTransform at = new AffineTransform();
+		at.translate(dx, dy);
+		at.scale(dw / sw, dh / sh);
+		g.drawImage(part, at, null);
+		g.setComposite(old);
+	}
+
+	@Override
+	public boolean texture(String id, int x, int y, int w, int h, float u, float v, int regionW, int regionH, int textureW, int textureH, int argb) {
+		BufferedImage img = asset(id);
+		if (img == null) {
+			return false;
+		}
+		float fx = img.getWidth() / (float) textureW;
+		float fy = img.getHeight() / (float) textureH;
+		drawTinted(img, Math.round(u * fx), Math.round(v * fy), Math.round(regionW * fx), Math.round(regionH * fy), x, y, w, h, argb);
+		return true;
+	}
+
+	@Override
+	public boolean vanillaSprite(String path, int x, int y, int w, int h, int argb) {
+		String id = "minecraft:textures/gui/sprites/" + path + ".png";
+		BufferedImage img = asset(id);
+		if (img == null) {
+			return false;
+		}
+		int border = 0;
+		try (InputStream in = JavaCanvas.class.getResourceAsStream("/assets/minecraft/textures/gui/sprites/" + path + ".png.mcmeta")) {
+			if (in != null) {
+				JsonObject scaling = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject()
+						.getAsJsonObject("gui").getAsJsonObject("scaling");
+				if ("nine_slice".equals(scaling.get("type").getAsString())) {
+					border = scaling.get("border").getAsInt();
+				}
+			}
+		} catch (IOException | RuntimeException e) {
+			border = 0;
+		}
+		int iw = img.getWidth();
+		int ih = img.getHeight();
+		int b = Math.min(border, Math.min(w, h) / 2);
+		if (b <= 0) {
+			drawTinted(img, 0, 0, iw, ih, x, y, w, h, argb);
+			return true;
+		}
+		int[] sxs = {0, border, iw - border};
+		int[] sws = {border, iw - 2 * border, border};
+		int[] dxs = {x, x + b, x + w - b};
+		int[] dws = {b, w - 2 * b, b};
+		int[] sys = {0, border, ih - border};
+		int[] shs = {border, ih - 2 * border, border};
+		int[] dys = {y, y + b, y + h - b};
+		int[] dhs = {b, h - 2 * b, b};
+		for (int j = 0; j < 3; j++) {
+			for (int i = 0; i < 3; i++) {
+				if (dws[i] > 0 && dhs[j] > 0) {
+					drawTinted(img, sxs[i], sys[j], sws[i], shs[j], dxs[i], dys[j], dws[i], dhs[j], argb);
+				}
+			}
+		}
+		return true;
+	}
+
+	@Override
+	public boolean playerFace(int x, int y, int size) {
+		BufferedImage skin = asset("minecraft:textures/entity/player/wide/steve.png");
+		if (skin == null) {
+			return false;
+		}
+		int k = skin.getWidth() / 64;
+		drawTinted(skin, 8 * k, 8 * k, 8 * k, 8 * k, x, y, size, size, 0xFFFFFFFF);
+		drawTinted(skin, 40 * k, 8 * k, 8 * k, 8 * k, x, y, size, size, 0xFFFFFFFF);
+		return true;
+	}
+
+	@Override
+	public void rotate(float degrees) {
+		g.rotate(Math.toRadians(degrees));
+	}
+
+	/** Which way the panorama looks, in degrees (the game spins it; a preview holds still). */
+	float panoramaYaw = 35f;
+
+	@Override
+	public boolean panorama() {
+		BufferedImage[] faces = new BufferedImage[6];
+		for (int i = 0; i < 6; i++) {
+			faces[i] = asset("minecraft:textures/gui/title/background/panorama_" + i + ".png");
+			if (faces[i] == null || faces[i].getWidth() <= 1) {
+				return false;
+			}
+		}
+		int ow = width * 2;
+		int oh = height * 2;
+		BufferedImage out = new BufferedImage(ow, oh, BufferedImage.TYPE_INT_ARGB);
+		double tan = Math.tan(Math.toRadians(85) / 2);
+		double aspect = width / (double) height;
+		double yaw = Math.toRadians(panoramaYaw);
+		double pitch = Math.toRadians(10);
+		double cy = Math.cos(yaw);
+		double sy = Math.sin(yaw);
+		double cp = Math.cos(pitch);
+		double sp = Math.sin(pitch);
+		for (int py = 0; py < oh; py++) {
+			for (int px = 0; px < ow; px++) {
+				double x = ((px + 0.5) / ow * 2 - 1) * tan * aspect;
+				double y = -((py + 0.5) / oh * 2 - 1) * tan;
+				double z = -1;
+				// Look down by the pitch, then turn by the yaw.
+				double y1 = y * cp + z * sp;
+				double z1 = -y * sp + z * cp;
+				double x2 = x * cy - z1 * sy;
+				double z2 = x * sy + z1 * cy;
+				out.setRGB(px, py, sampleCube(faces, x2, y1, z2));
+			}
+		}
+		g.drawImage(out, 0, 0, width, height, null);
+		BufferedImage overlay = asset("minecraft:textures/gui/title/background/panorama_overlay.png");
+		if (overlay != null) {
+			drawTinted(overlay, 0, 0, overlay.getWidth(), overlay.getHeight(), 0, 0, width, height, 0xFFFFFFFF);
+		}
+		return true;
+	}
+
+	private static int sampleCube(BufferedImage[] faces, double x, double y, double z) {
+		double ax = Math.abs(x);
+		double ay = Math.abs(y);
+		double az = Math.abs(z);
+		int face;
+		double u;
+		double v;
+		if (az >= ax && az >= ay) {
+			if (z < 0) {
+				face = 0;
+				u = x / az;
+			} else {
+				face = 2;
+				u = -x / az;
+			}
+			v = -y / az;
+		} else if (ax >= ay) {
+			if (x > 0) {
+				face = 1;
+				u = z / ax;
+			} else {
+				face = 3;
+				u = -z / ax;
+			}
+			v = -y / ax;
+		} else if (y > 0) {
+			face = 4;
+			u = x / ay;
+			v = z / ay;
+		} else {
+			face = 5;
+			u = x / ay;
+			v = -z / ay;
+		}
+		BufferedImage f = faces[face];
+		int ix = (int) Math.max(0, Math.min(f.getWidth() - 1, (u * 0.5 + 0.5) * f.getWidth()));
+		int iy = (int) Math.max(0, Math.min(f.getHeight() - 1, (v * 0.5 + 0.5) * f.getHeight()));
+		return f.getRGB(ix, iy) | 0xFF000000;
+	}
+
+	@Override
+	public void blur() {
+		int iw = image.getWidth();
+		int ih = image.getHeight();
+		int[] px = image.getRGB(0, 0, iw, ih, null, 0, iw);
+		int radius = Math.max(2, iw / width * 3);
+		for (int pass = 0; pass < 3; pass++) {
+			px = boxBlur(px, iw, ih, radius, true);
+			px = boxBlur(px, iw, ih, radius, false);
+		}
+		image.setRGB(0, 0, iw, ih, px, 0, iw);
+	}
+
+	private static int[] boxBlur(int[] src, int w, int h, int r, boolean horizontal) {
+		int[] dst = new int[src.length];
+		int len = horizontal ? w : h;
+		int lines = horizontal ? h : w;
+		for (int l = 0; l < lines; l++) {
+			long sr = 0;
+			long sg = 0;
+			long sb = 0;
+			int count = 0;
+			for (int i = -r; i <= r; i++) {
+				int k = Math.max(0, Math.min(len - 1, i));
+				int p = src[horizontal ? l * w + k : k * w + l];
+				sr += (p >> 16) & 0xFF;
+				sg += (p >> 8) & 0xFF;
+				sb += p & 0xFF;
+				count++;
+			}
+			for (int i = 0; i < len; i++) {
+				int idx = horizontal ? l * w + i : i * w + l;
+				dst[idx] = 0xFF000000 | ((int) (sr / count) << 16) | ((int) (sg / count) << 8) | (int) (sb / count);
+				int out = Math.max(0, Math.min(len - 1, i - r));
+				int in = Math.max(0, Math.min(len - 1, i + r + 1));
+				int po = src[horizontal ? l * w + out : out * w + l];
+				int pi = src[horizontal ? l * w + in : in * w + l];
+				sr += ((pi >> 16) & 0xFF) - ((po >> 16) & 0xFF);
+				sg += ((pi >> 8) & 0xFF) - ((po >> 8) & 0xFF);
+				sb += (pi & 0xFF) - (po & 0xFF);
+			}
+		}
+		return dst;
+	}
+
 	// --------------------------------------------------------------------------------------------------------
 
 	private static synchronized void loadFonts() {

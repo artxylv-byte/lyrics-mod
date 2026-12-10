@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.Camera;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.FontDescription;
@@ -221,5 +222,57 @@ public final class Mc {
 	/** Minecraft's options screen, coming back to {@code parent}. */
 	public static net.minecraft.client.gui.screens.Screen optionsScreen(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.screens.Screen parent) {
 		return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, mc.options);
+	}
+
+	/** Draws part of a texture by its id ("namespace:path"), through resource packs like the game's own. */
+	public static void blitResource(GuiGraphics graphics, String id, int x, int y, int width, int height, float u, float v,
+									int regionWidth, int regionHeight, int textureWidth, int textureHeight, int argb) {
+		graphics.blit(RenderPipelines.GUI_TEXTURED, ResourceLocation.parse(id), x, y, u, v, width, height, regionWidth, regionHeight,
+				textureWidth, textureHeight, argb);
+	}
+
+	/** Every pack's copy of the resource {@code minecraft:<path>}, lowest priority first. */
+	public static java.util.List<net.minecraft.server.packs.resources.Resource> resourceStack(String path) {
+		return net.minecraft.client.Minecraft.getInstance().getResourceManager().getResourceStack(ResourceLocation.withDefaultNamespace(path));
+	}
+
+	private static java.util.function.@org.jetbrains.annotations.Nullable Supplier<net.minecraft.world.entity.player.PlayerSkin> skin;
+
+	/** The signed-in player's skin (Steve or Alex until it has loaded). */
+	private static net.minecraft.world.entity.player.PlayerSkin playerSkin() {
+		if (skin == null) {
+			net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+			skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+		}
+		return skin.get();
+	}
+
+	/** The title screen's panorama, spinning, over (0, 0, width × height). */
+	public static void panorama(GuiGraphics graphics, int width, int height) {
+		net.minecraft.client.Minecraft.getInstance().gameRenderer.getPanorama().render(graphics, width, height, true);
+	}
+
+	/** The signed-in player's face. */
+	public static void playerFace(GuiGraphics graphics, int x, int y, int size) {
+		net.minecraft.client.gui.components.PlayerFaceRenderer.draw(graphics, playerSkin(), x, y, size);
+	}
+
+	/** The version line Minecraft's title screen shows in its bottom left corner. */
+	public static String versionLine(Minecraft mc) {
+		String line = "Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().name();
+		if (mc.isDemo()) {
+			line += " Demo";
+		} else {
+			line += "release".equalsIgnoreCase(mc.getVersionType()) ? "" : "/" + mc.getVersionType();
+		}
+		if (Minecraft.checkModStatus().shouldReportAsModified()) {
+			line += net.minecraft.client.resources.language.I18n.get("menu.modded");
+		}
+		return line;
+	}
+
+	/** Today's splash (a renderer holding its words), or null. */
+	public static @org.jetbrains.annotations.Nullable Object splash(Minecraft mc) {
+		return mc.getSplashManager().getSplash();
 	}
 }

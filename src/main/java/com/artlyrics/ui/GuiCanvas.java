@@ -98,6 +98,40 @@ public final class GuiCanvas implements Canvas {
 	}
 
 	@Override
+	public boolean texture(String id, int x, int y, int w, int h, float u, float v, int regionW, int regionH, int textureW, int textureH, int argb) {
+		int color = mul(argb);
+		if ((color >>> 24) >= 4 && w > 0 && h > 0) {
+			Mc.blitResource(graphics, id, x, y, w, h, u, v, regionW, regionH, textureW, textureH, color);
+		}
+		return true;
+	}
+
+	@Override
+	public boolean panorama() {
+		Mc.panorama(graphics, width(), height());
+		return true;
+	}
+
+	@Override
+	public void blur() {
+		graphics.blurBeforeThisStratum();
+	}
+
+	@Override
+	public boolean playerFace(int x, int y, int size) {
+		if ((mul(0xFF000000) >>> 24) < 128) {
+			return true;
+		}
+		Mc.playerFace(graphics, x, y, size);
+		return true;
+	}
+
+	@Override
+	public void rotate(float degrees) {
+		graphics.pose().rotate((float) Math.toRadians(degrees));
+	}
+
+	@Override
 	public void push() {
 		graphics.pose().pushMatrix();
 		scales.push(scale);

@@ -52,7 +52,34 @@ public interface Canvas {
 		return false;
 	}
 
+	/**
+	 * Draws part of a texture by its resource id ({@code "minecraft:textures/gui/title/minecraft.png"}): the region
+	 * (u, v, regionW × regionH) of a texture taken as {@code textureW × textureH}, into (x, y, w × h), tinted. Goes
+	 * through resource packs like the game's own textures. Returns false where textures can't be drawn.
+	 */
+	default boolean texture(String id, int x, int y, int w, int h, float u, float v, int regionW, int regionH, int textureW, int textureH, int argb) {
+		return false;
+	}
+
+	/** Minecraft's spinning title panorama over the whole screen. Returns false where it can't be drawn. */
+	default boolean panorama() {
+		return false;
+	}
+
+	/** Blurs everything drawn so far (Minecraft's menu blur). Once per frame at most. */
+	default void blur() {
+	}
+
+	/** The signed-in player's face, {@code size} square. Returns false where it can't be drawn. */
+	default boolean playerFace(int x, int y, int size) {
+		return false;
+	}
+
 	void push();
+
+	/** Rotates what's drawn next by {@code degrees} (clockwise on screen) around the current origin. */
+	default void rotate(float degrees) {
+	}
 
 	void translate(float x, float y);
 

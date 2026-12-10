@@ -159,9 +159,9 @@ class SettingsUiPreviewTest {
 		}
 	}
 
-	@Test
-	void renderMainMenuAndChooser() throws Exception {
-		MainMenuUi.MenuHost menu = new MainMenuUi.MenuHost() {
+	/** A menu host that does nothing, with Toad's Visuals and a resource pack as the other menus. */
+	static MainMenuUi.MenuHost previewMenu(java.util.List<MenuSource> others) {
+		return new MainMenuUi.MenuHost() {
 			public void singleplayer() { }
 			public void multiplayer() { }
 			public void realms() { }
@@ -170,24 +170,66 @@ class SettingsUiPreviewTest {
 			public void quit() { }
 			public boolean hasMods() { return true; }
 			public void mods() { }
+			public void language() { }
+			public void accessibility() { }
+			public void skin() { }
+			public void credits() { }
 			public void useOtherMenu() { }
-			public String otherMenuName() { return "Toad's Visuals"; }
+			public String otherMenuName() { return MenuSource.displayName(others, "Minecraft"); }
+			public java.util.List<MenuSource> otherMenus() { return others; }
 			public void choose(com.artlyrics.config.ArtlyricsConfig.MenuChoice choice, boolean remember) { }
-			public String gameVersion() { return "1.21.11"; }
-			public float beat() { return 0.6f; }
+			public String versionLine() { return "Minecraft 1.21.11/Fabric (Modded)"; }
+			public String playerName() { return "Steve"; }
+			public String splash() { return "Also try Terraria!"; }
+			public float beat() { return 0.4f; }
 		};
-		int[][] sizes = {{640, 360}, {W, H}, {427, 240}};
-		for (int[] size : sizes) {
-			for (boolean choosing : new boolean[] {false, true}) {
-				FakeHost host = new FakeHost();
-				host.config.mediaControls = true;
-				MainMenuUi ui = new MainMenuUi(host, menu, choosing);
-				JavaCanvas canvas = new JavaCanvas(size[0], size[1], SCALE);
-				ui.render(new JavaCanvas(size[0], size[1], 1), 300, 200, 1_000_000_000L);
-				ui.render(canvas, 300, 200, 2_000_000_000L);
-				canvas.save(OUT.resolve("main-menu-" + size[0] + (choosing ? "-chooser" : "") + ".png"));
+	}
+
+	/** Plays the menu for {@code seconds} at 30 frames a second from {@code startMs} into the song, saving the last frame. */
+	static void playMenu(FakeHost host, MainMenuUi ui, int w, int h, int mouseX, int mouseY, long startMs, float seconds, Path file) throws Exception {
+		int frames = Math.round(seconds * 30);
+		long t0 = 1_000_000_000L;
+		for (int i = 0; i <= frames; i++) {
+			long nanos = t0 + i * 33_333_333L;
+			host.timeMs = startMs + (nanos - t0) / 1_000_000L;
+			boolean last = i == frames;
+			JavaCanvas canvas = new JavaCanvas(w, h, last ? SCALE : 1);
+			ui.render(canvas, mouseX, mouseY, nanos);
+			if (last) {
+				canvas.save(file);
 			}
 		}
+	}
+
+	@Test
+	void renderMainMenuAndChooser() throws Exception {
+		MainMenuUi.skipIntro();
+		MenuSource toads = new MenuSource(MenuSource.Kind.MOD, "mod:toadsvisuals", "Toad's Visuals", "3.0.0", null);
+		MenuSource pack = new MenuSource(MenuSource.Kind.PACK, "pack:file/Faithful 32x.zip", "Faithful 32x", "", null);
+		int[][] sizes = {{640, 360}, {W, H}, {427, 240}};
+		for (int[] size : sizes) {
+			FakeHost host = new FakeHost();
+			host.config.mediaControls = true;
+			// Mid-line, a little after the song started: words lighting up, a note or two in the air.
+			playMenu(host, new MainMenuUi(host, previewMenu(java.util.List.of(toads)), false, java.util.List.of()),
+					size[0], size[1], -1, -1, 6_200, 1.2f, OUT.resolve("main-menu-" + size[0] + ".png"));
+			FakeHost chooser = new FakeHost();
+			playMenu(chooser, new MainMenuUi(chooser, previewMenu(java.util.List.of(toads)), true, java.util.List.of()),
+					size[0], size[1], size[0] / 2 - 60, size[1] / 2, 2_000, 0.8f, OUT.resolve("main-menu-" + size[0] + "-chooser.png"));
+		}
+		// Hovering a button, nothing playing.
+		FakeHost idle = new FakeHost();
+		idle.track = null;
+		playMenu(idle, new MainMenuUi(idle, previewMenu(java.util.List.of()), false, java.util.List.of()),
+				W, H, W / 2, 140, 0, 0.8f, OUT.resolve("main-menu-idle.png"));
+		// A pack only, and something new since last time.
+		FakeHost again = new FakeHost();
+		playMenu(again, new MainMenuUi(again, previewMenu(java.util.List.of(pack)), true, java.util.List.of(pack)),
+				W, H, -1, -1, 2_000, 0.8f, OUT.resolve("main-menu-chooser-new-pack.png"));
+		// During the instrumental before the first line.
+		FakeHost pause = new FakeHost();
+		playMenu(pause, new MainMenuUi(pause, previewMenu(java.util.List.of(toads)), false, java.util.List.of()),
+				640, 360, -1, -1, 33_000, 1.6f, OUT.resolve("main-menu-pause.png"));
 		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 0, "page-main-menu", W, H);
 	}
 
@@ -344,6 +386,16 @@ class SettingsUiPreviewTest {
 			} catch (Exception e) {
 				throw new IllegalStateException(e);
 			}
+			// The few of Minecraft's own strings the main menu shows, so previews read like the game.
+			lang.put("menu.singleplayer", "Singleplayer");
+			lang.put("menu.multiplayer", "Multiplayer");
+			lang.put("menu.online", "Minecraft Realms");
+			lang.put("menu.options", "Options...");
+			lang.put("menu.quit", "Quit Game");
+			lang.put("title.credits", "Copyright Mojang AB. Do not distribute!");
+			lang.put("options.language", "Language...");
+			lang.put("options.accessibility", "Accessibility Settings...");
+			lang.put("options.skinCustomisation", "Skin Customization...");
 		}
 
 		@Override
@@ -360,14 +412,16 @@ class SettingsUiPreviewTest {
 			return track;
 		}
 
+		long timeMs = 2_600;
+
 		@Override
 		public long positionMs() {
-			return 2_600;
+			return timeMs;
 		}
 
 		@Override
 		public long lyricsTimeMs() {
-			return 2_600 + config().offsetMs;
+			return timeMs + config().offsetMs;
 		}
 
 		@Override

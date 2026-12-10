@@ -188,4 +188,56 @@ public final class Mc {
 	public static net.minecraft.client.gui.screens.Screen optionsScreen(net.minecraft.client.Minecraft mc, net.minecraft.client.gui.screens.Screen parent) {
 		return new net.minecraft.client.gui.screens.options.OptionsScreen(parent, mc.options, false);
 	}
+
+	/** Draws part of a texture by its id ("namespace:path"), through resource packs like the game's own. */
+	public static void blitResource(GuiGraphicsExtractor graphics, String id, int x, int y, int width, int height, float u, float v,
+									int regionWidth, int regionHeight, int textureWidth, int textureHeight, int argb) {
+		graphics.blit(RenderPipelines.GUI_TEXTURED, Identifier.parse(id), x, y, u, v, width, height, regionWidth, regionHeight,
+				textureWidth, textureHeight, argb);
+	}
+
+	/** Every pack's copy of the resource {@code minecraft:<path>}, lowest priority first. */
+	public static java.util.List<net.minecraft.server.packs.resources.Resource> resourceStack(String path) {
+		return net.minecraft.client.Minecraft.getInstance().getResourceManager().getResourceStack(Identifier.withDefaultNamespace(path));
+	}
+
+	private static java.util.function.@org.jetbrains.annotations.Nullable Supplier<net.minecraft.world.entity.player.PlayerSkin> skin;
+
+	/** The signed-in player's skin (Steve or Alex until it has loaded). */
+	private static net.minecraft.world.entity.player.PlayerSkin playerSkin() {
+		if (skin == null) {
+			net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+			skin = mc.getSkinManager().createLookup(mc.getGameProfile(), false);
+		}
+		return skin.get();
+	}
+
+	/** The title screen's panorama, spinning, over (0, 0, width × height). */
+	public static void panorama(GuiGraphicsExtractor graphics, int width, int height) {
+		net.minecraft.client.renderer.Panorama panorama = net.minecraft.client.Minecraft.getInstance().gameRenderer.panorama();
+		panorama.startSpin();
+		panorama.extractRenderState(graphics, width, height);
+	}
+
+	/** The signed-in player's face. */
+	public static void playerFace(GuiGraphicsExtractor graphics, int x, int y, int size) {
+		net.minecraft.client.gui.components.PlayerFaceExtractor.extractRenderState(graphics, playerSkin(), x, y, size);
+	}
+
+	/** The version line Minecraft's title screen shows in its bottom left corner. */
+	public static String versionLine(Minecraft mc) {
+		String line = "Minecraft " + net.minecraft.SharedConstants.getCurrentVersion().name();
+		if (mc.isDemo()) {
+			line += " Demo";
+		}
+		if (Minecraft.checkModStatus().shouldReportAsModified()) {
+			line += net.minecraft.client.resources.language.I18n.get("menu.modded");
+		}
+		return line;
+	}
+
+	/** Today's splash (a renderer holding its words), or null. */
+	public static @org.jetbrains.annotations.Nullable Object splash(Minecraft mc) {
+		return mc.gui.splashManager().getSplash();
+	}
 }

@@ -207,6 +207,13 @@ public final class Artlyrics {
 			@Override
 			public void menuChoiceChanged() {
 				com.artlyrics.screen.MainMenus.forgetPick();
+				// Picked in the settings: that counts as knowing about the menus there are now.
+				config.menuSourcesSeen = com.artlyrics.ui.MenuSource.signature(com.artlyrics.screen.MenuSources.current());
+			}
+
+			@Override
+			public java.util.List<com.artlyrics.ui.MenuSource> otherMenus() {
+				return com.artlyrics.screen.MenuSources.current();
 			}
 
 			@Override

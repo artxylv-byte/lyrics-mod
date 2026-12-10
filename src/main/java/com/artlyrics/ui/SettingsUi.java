@@ -1222,17 +1222,29 @@ public final class SettingsUi {
 
 	private int pageMainMenu(Canvas c, int y) {
 		ArtlyricsConfig config = host.config();
-		// A preview: the menu's sky with its title.
+		// A preview: the menu's background with the logo and the Artlyrics Edition badge.
 		int ph = 70;
-		if (!c.sky(config.menuSky.ordinal(), cx, y, cw, ph)) {
+		boolean sky = config.menuBackground == ArtlyricsConfig.MenuBackground.SKY;
+		boolean drawn = sky ? c.sky(config.menuSky.ordinal(), cx, y, cw, ph)
+				: c.texture("minecraft:textures/gui/title/background/panorama_0.png", cx, y, cw, ph, 28, 128 - 100f * ph / cw, 200, Math.round(200f * ph / cw), 256, 256, 0xFFFFFFFF);
+		if (!drawn) {
 			c.gradientV(cx, y, cx + cw, y + ph, 0xFF000000 | config.menuSky.zenith, 0xFF000000 | config.menuSky.horizon);
 		}
-		c.push();
-		c.translate(cx + 10, y + 12);
-		c.scale(2f);
-		c.text("MINECRAFT", TextFont.POSTER, 0, 0, 0xFF000000 | Palette.lerpRgb(config.palette().from(), 0xFFFFFF, 0.3f), true);
-		c.pop();
-		c.text(host.tr("artlyrics.menu.edition").toUpperCase(Locale.ROOT), UI, cx + 12, y + 34, Theme.accent(config.palette().from()), true);
+		c.gradientV(cx, y + ph / 2, cx + cw, y + ph, 0x00000000, 0x90000000);
+		int lw = Math.min(cw - 20, 200);
+		int lh = Math.round(lw * 44 / 256f);
+		int lx = cx + (cw - lw) / 2;
+		int ly = y + (ph - lh) / 2 - 4;
+		if (!c.texture("minecraft:textures/gui/title/minecraft.png", lx, ly, lw, lh, 0, 0, 256, 44, 256, 64, 0xFFFFFFFF)) {
+			c.push();
+			c.translate(cx + 10, y + 12);
+			c.scale(2f);
+			c.text("MINECRAFT", TextFont.POSTER, 0, 0, 0xFFD0C5C0, true);
+			c.pop();
+		}
+		int ew = Math.round(lw * 106 / 256f);
+		c.texture("artlyrics:textures/gui/title/edition.png", cx + (cw - ew) / 2, ly + lh - Math.round(lw * 7 / 256f), ew, Math.round(ew * 16 / 106f),
+				0, 0, 106, 16, 106, 16, 0xFFFFFFFF);
 		y += ph + 6;
 		ArtlyricsConfig.MenuChoice[] choices = ArtlyricsConfig.MenuChoice.values();
 		String[] names = labels(choices, ArtlyricsConfig.MenuChoice::translationKey);
@@ -1241,16 +1253,40 @@ public final class SettingsUi {
 			config.mainMenu = choices[i];
 			host.menuChoiceChanged();
 		});
-		com.artlyrics.sky.SkyTheme[] skies = com.artlyrics.sky.SkyTheme.values();
-		// Every sky but "none": the menu always has one.
-		String[] skyNames = new String[skies.length - 1];
-		for (int i = 1; i < skies.length; i++) {
-			skyNames[i - 1] = host.tr(skies[i].translationKey());
+		ArtlyricsConfig.MenuBackground[] backgrounds = ArtlyricsConfig.MenuBackground.values();
+		y = rowSelector(c, "menuBackground", "artlyrics.option.menu_background", y, config.menuBackground.ordinal(),
+				labels(backgrounds, ArtlyricsConfig.MenuBackground::translationKey), i -> config.menuBackground = backgrounds[i]);
+		if (sky) {
+			com.artlyrics.sky.SkyTheme[] skies = com.artlyrics.sky.SkyTheme.values();
+			// Every sky but "none": the menu always has one.
+			String[] skyNames = new String[skies.length - 1];
+			for (int i = 1; i < skies.length; i++) {
+				skyNames[i - 1] = host.tr(skies[i].translationKey());
+			}
+			y = rowSelector(c, "menuSky", "artlyrics.option.menu_sky", y, Math.max(0, config.menuSky.ordinal() - 1), skyNames,
+					i -> config.menuSky = skies[i + 1]);
 		}
-		y = rowSelector(c, "menuSky", "artlyrics.option.menu_sky", y, Math.max(0, config.menuSky.ordinal() - 1), skyNames,
-				i -> config.menuSky = skies[i + 1]);
 		y = rowToggle(c, "menuNotes", "artlyrics.option.menu_notes", y, config.menuNotes, v -> config.menuNotes = v);
-		return y;
+		// The other menus found, so it's clear what "the other menu" is.
+		y = section(c, "artlyrics.ui.section.other_menus", y + 2);
+		List<MenuSource> others = host.otherMenus();
+		if (others.isEmpty()) {
+			c.text(Draw.ellipsize(c, host.tr("artlyrics.menu.none_found"), UI, cw - 8), UI, cx + 4, y + 2, Theme.MUTED, false);
+			return y + 16;
+		}
+		for (MenuSource s : others) {
+			int ix = cx + 4;
+			c.fill(ix, y, ix + 14, y + 14, 0x30FFFFFF);
+			if (s.icon() != null) {
+				c.cover(s.icon(), 0L, ix, y, 14);
+			}
+			String kind = host.tr(s.kind() == MenuSource.Kind.MOD ? "artlyrics.menu.kind_mod" : "artlyrics.menu.kind_pack");
+			c.text(Draw.ellipsize(c, s.name(), UI, cw - 90), UI, ix + 20, y + 3, Theme.TEXT, false);
+			String right = kind + (s.version().isEmpty() ? "" : " " + s.version());
+			c.text(right, UI, cx + cw - 4 - c.textWidth(right, UI), y + 3, Theme.MUTED, false);
+			y += 18;
+		}
+		return y + 2;
 	}
 
 	// ---- PvP ----
