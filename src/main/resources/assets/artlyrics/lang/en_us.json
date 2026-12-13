@@ -611,7 +611,7 @@
   "artlyrics.option.beat_strength": "Beat strength",
   "artlyrics.option.beat_strength.desc": "How much things move with it",
   "artlyrics.option.beat_listen": "Hear the music",
-  "artlyrics.option.beat_listen.desc": "Measures your computer's sound; nothing is saved or sent",
+  "artlyrics.option.beat_listen.desc": "Only measures the bass; never saved or sent",
   "artlyrics.beat.heard": "Hearing the music",
   "artlyrics.beat.words": "Following the sung words for now",
   "artlyrics.beat.words_only": "Following the sung words",
