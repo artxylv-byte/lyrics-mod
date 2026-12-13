@@ -129,6 +129,21 @@ public interface UiHost {
 	default void menuChoiceChanged() {
 	}
 
+	/** The player's name, for the main menu preview. */
+	default String playerName() {
+		return "Player";
+	}
+
+	/** Minecraft's version line ("Minecraft 1.21.11/Fabric (Modded)"), for the main menu preview. */
+	default String versionLine() {
+		return "Minecraft";
+	}
+
+	/** Whether Mod Menu is installed (the main menu then has a Mods button). */
+	default boolean hasModMenu() {
+		return false;
+	}
+
 	/** How visible the song card is on the HUD now: fight mode fades it (1 = normal). */
 	default float hudFade() {
 		return 1f;

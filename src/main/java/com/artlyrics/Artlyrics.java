@@ -217,6 +217,21 @@ public final class Artlyrics {
 			}
 
 			@Override
+			public String playerName() {
+				return Minecraft.getInstance().getUser().getName();
+			}
+
+			@Override
+			public String versionLine() {
+				return Mc.versionLine(Minecraft.getInstance());
+			}
+
+			@Override
+			public boolean hasModMenu() {
+				return net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("modmenu");
+			}
+
+			@Override
 			public float hudFade() {
 				return config.fightMode ? 1f - 0.65f * combat.fightAmount(config, System.nanoTime()) : 1f;
 			}

@@ -278,10 +278,95 @@ public final class ArtlyricsConfig {
 		/** Minecraft's spinning panorama (a resource pack's, when one brings its own). */
 		PANORAMA,
 		/** One of Artlyrics' live skies ({@link #menuSky}). */
-		SKY;
+		SKY,
+		/** The playing song's cover, huge and blurred (the panorama while there's none). */
+		COVER,
+		/** Soft lights in the menu's colors, drifting. */
+		COLORS;
 
 		public String translationKey() {
 			return "artlyrics.menu_background." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** Where the main menu's logo and buttons sit. */
+	public enum MenuLayout {
+		/** In the middle, as Minecraft has them; the lyrics underneath. */
+		CENTER,
+		/** On the left, with the lyrics beside them on the right. */
+		LEFT,
+		/** On the right, with the lyrics on the left. */
+		RIGHT;
+
+		public String translationKey() {
+			return "artlyrics.menu_layout." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** How the main menu's buttons look. */
+	public enum MenuButtons {
+		/** Smoked glass with a fine edge, lit in the menu's color when pointed at. */
+		GLASS,
+		/** Minecraft's own stone buttons. */
+		CLASSIC,
+		/** Just the words, with a soft bar and a line under them when pointed at. */
+		CLEAR;
+
+		public String translationKey() {
+			return "artlyrics.menu_buttons." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** The badge under the Minecraft logo. */
+	public enum MenuBadge {
+		ARTLYRICS, JAVA, NONE;
+
+		public String translationKey() {
+			return "artlyrics.menu_badge." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** The tilted yellow line by the logo. */
+	public enum MenuSplash {
+		/** About the song playing (Minecraft's own while nothing plays). */
+		SONG,
+		/** Always Minecraft's own. */
+		MINECRAFT,
+		OFF;
+
+		public String translationKey() {
+			return "artlyrics.menu_splash." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** The main menu's color: the song's, or a fixed one. */
+	public enum MenuColor {
+		SONG(-1), AMETHYST(0xB08CFF), OCEAN(0x5EC8F2), MINT(0x6EEFC0), EMBER(0xFF9459), ROSE(0xFF7FB2), GOLD(0xFFD25E), SNOW(0xF0F0F0);
+
+		/** The color (RGB), or -1 for the song's. */
+		public final int rgb;
+
+		MenuColor(int rgb) {
+			this.rgb = rgb;
+		}
+
+		public String translationKey() {
+			return "artlyrics.menu_color." + name().toLowerCase(Locale.ROOT);
+		}
+	}
+
+	/** How big the main menu's lyrics are. */
+	public enum MenuLyricSize {
+		SMALL(0.8f), NORMAL(1f), LARGE(1.3f);
+
+		public final float factor;
+
+		MenuLyricSize(float factor) {
+			this.factor = factor;
+		}
+
+		public String translationKey() {
+			return "artlyrics.menu_lyric_size." + name().toLowerCase(Locale.ROOT);
 		}
 	}
 
@@ -489,8 +574,32 @@ public final class ArtlyricsConfig {
 	public com.artlyrics.sky.SkyTheme menuSky = com.artlyrics.sky.SkyTheme.VIOLET_CLOUDS;
 	/** Music notes drifting up behind the menu. */
 	public boolean menuNotes = true;
-	/** Behind the main menu: the panorama or a live sky. */
+	/** Behind the main menu: the panorama, a live sky, the song's cover or soft colors. */
 	public MenuBackground menuBackground = MenuBackground.PANORAMA;
+	/** How much darker the background is drawn, 0 to 1. */
+	public float menuDim = 0f;
+	public MenuLayout menuLayout = MenuLayout.CENTER;
+	public MenuButtons menuButtons = MenuButtons.GLASS;
+	public MenuBadge menuBadge = MenuBadge.ARTLYRICS;
+	public MenuSplash menuSplash = MenuSplash.SONG;
+	public MenuColor menuColor = MenuColor.SONG;
+	/** The song's lyrics on the menu. */
+	public boolean menuLyrics = true;
+	public MenuLyricSize menuLyricSize = MenuLyricSize.NORMAL;
+	/** The next line, dimmed, under the one being sung. */
+	public boolean menuNextLine = true;
+	/** Specks of dust drifting through the light. */
+	public boolean menuDust = true;
+	/** The player's face and name in a corner. */
+	public boolean menuProfile = true;
+	/** The link to the other main menu in a corner. */
+	public boolean menuSwitchLink = true;
+	/** The time, in a corner. */
+	public boolean menuClock = false;
+	/** The Minecraft Realms button. */
+	public boolean menuRealms = true;
+	/** The fade up from black when the game has just started. */
+	public boolean menuIntro = true;
 	/**
 	 * The other main menus (mods and resource packs) there were when {@link #mainMenu} was last picked, so a new one
 	 * brings the question back. Comma separated ids, e.g. {@code "mod:toadsvisuals,pack:file/Faithful.zip"}.
@@ -650,6 +759,13 @@ public final class ArtlyricsConfig {
 		ambientStrength = clamp(ambientStrength, 0.1f, 1f, d.ambientStrength);
 		if (mainMenu == null) mainMenu = d.mainMenu;
 		if (menuBackground == null) menuBackground = d.menuBackground;
+		menuDim = clamp(menuDim, 0f, 0.9f, d.menuDim);
+		if (menuLayout == null) menuLayout = d.menuLayout;
+		if (menuButtons == null) menuButtons = d.menuButtons;
+		if (menuBadge == null) menuBadge = d.menuBadge;
+		if (menuSplash == null) menuSplash = d.menuSplash;
+		if (menuColor == null) menuColor = d.menuColor;
+		if (menuLyricSize == null) menuLyricSize = d.menuLyricSize;
 		if (menuSourcesSeen == null) menuSourcesSeen = "";
 		if (menuSky == null || menuSky == com.artlyrics.sky.SkyTheme.NONE) menuSky = d.menuSky;
 		cardScale = clamp(cardScale, 0.6f, 1.6f, d.cardScale);

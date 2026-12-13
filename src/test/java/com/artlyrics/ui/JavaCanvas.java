@@ -180,8 +180,9 @@ final class JavaCanvas implements Canvas {
 
 	@Override
 	public boolean cover(com.artlyrics.cover.CoverImage image, long elapsedMs, int x, int y, int size) {
-		int[] px = image.squareFrames(Math.max(1, size * 4))[image.frameAt(elapsedMs)];
-		int side = Math.max(1, size * 4);
+		// Sharp at small sizes; big ones (a menu background) capped, as in the game.
+		int side = Math.max(1, Math.min(size * 4, 512));
+		int[] px = image.squareFrames(side)[image.frameAt(elapsedMs)];
 		java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(side, side, java.awt.image.BufferedImage.TYPE_INT_ARGB);
 		img.setRGB(0, 0, side, side, px, 0, side);
 		java.awt.Composite old = g.getComposite();
@@ -232,13 +233,17 @@ final class JavaCanvas implements Canvas {
 
 	@Override
 	public void clip(int x0, int y0, int x1, int y1) {
-		g.setClip(x0, y0, x1 - x0, y1 - y0);
+		// Clips nest, as in the game: the new one inside the one before.
+		clips.push(java.util.Optional.ofNullable(g.getClip()));
+		g.clip(new java.awt.Rectangle(x0, y0, x1 - x0, y1 - y0));
 	}
 
 	@Override
 	public void unclip() {
-		g.setClip(null);
+		g.setClip(clips.isEmpty() ? null : clips.pop().orElse(null));
 	}
+
+	private final java.util.ArrayDeque<java.util.Optional<java.awt.Shape>> clips = new java.util.ArrayDeque<>();
 
 	@Override
 	public float alpha() {

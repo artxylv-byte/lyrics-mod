@@ -113,6 +113,8 @@ public final class SettingsUi {
 	private long lastNanos;
 	private float dt;
 	private long now;
+	/** The live copy of the main menu on its settings page. */
+	private @Nullable MainMenuUi menuPreview;
 	private float scroll;
 	private float scrollTarget;
 	private float maxScroll;
@@ -320,9 +322,11 @@ public final class SettingsUi {
 		int ty = py + 4;
 		int th = 16;
 		int x = tabsX;
+		// Narrower tabs when the buttons on the right would otherwise cover the last one.
+		int buttons = host.updater() != null ? 6 : 5;
+		int[] widths = tabWidths(c, compact, px + pw - 6 - buttons * 24 + 4 - 6 - tabsX);
 		for (Tab tab : Tab.values()) {
-			String label = host.tr(tab.key()).toUpperCase(Locale.ROOT);
-			int w = Math.max(compact ? 46 : 58, c.textWidth(label, UI) + 22);
+			int w = widths[tab.ordinal()];
 			boolean selected = page.tab == tab;
 			if (selected) {
 				tabX = tabX < 0 ? x : tabX + (x - tabX) * Easing.approach(dt, 16f);
@@ -335,7 +339,7 @@ public final class SettingsUi {
 		x = tabsX;
 		for (Tab tab : Tab.values()) {
 			String label = host.tr(tab.key()).toUpperCase(Locale.ROOT);
-			int w = Math.max(compact ? 46 : 58, c.textWidth(label, UI) + 22);
+			int w = widths[tab.ordinal()];
 			boolean selected = page.tab == tab;
 			float h = hover("tab:" + tab, inside(x, ty, x + w, ty + th) && !selected);
 			int color = selected ? Theme.TEXT : Draw.lerpArgb(Theme.FAINT, Theme.TEXT, 0.35f + 0.4f * h);
@@ -366,6 +370,29 @@ public final class SettingsUi {
 		barButton(c, "layout", "move", bx, by, host.tr("artlyrics.ui.tip.layout"), this::openLayout, false, -1f);
 		bx -= bw + 4;
 		updateButton(c, bx, by);
+	}
+
+	/** Each tab's width: roomy when there's space, down to just around the words in {@code room}. */
+	private int[] tabWidths(Canvas c, boolean compact, int room) {
+		Tab[] tabs = Tab.values();
+		int[] text = new int[tabs.length];
+		int[] w = new int[tabs.length];
+		int natural = 2 * (tabs.length - 1);
+		int tight = natural;
+		for (int i = 0; i < tabs.length; i++) {
+			text[i] = c.textWidth(host.tr(tabs[i].key()).toUpperCase(Locale.ROOT), UI);
+			w[i] = Math.max(compact ? 46 : 58, text[i] + 22);
+			natural += w[i];
+			tight += text[i] + 10;
+		}
+		if (natural <= room) {
+			return w;
+		}
+		int extra = Math.max(0, (room - tight) / tabs.length);
+		for (int i = 0; i < tabs.length; i++) {
+			w[i] = text[i] + 10 + extra;
+		}
+		return w;
 	}
 
 	/** The update button: a dot when there's a new version; clicking does the next step. */
@@ -1236,30 +1263,15 @@ public final class SettingsUi {
 
 	private int pageMainMenu(Canvas c, int y) {
 		ArtlyricsConfig config = host.config();
-		// A preview: the menu's background with the logo and the Artlyrics Edition badge.
-		int ph = 70;
-		boolean sky = config.menuBackground == ArtlyricsConfig.MenuBackground.SKY;
-		boolean drawn = sky ? c.sky(config.menuSky.ordinal(), cx, y, cw, ph)
-				: c.texture("minecraft:textures/gui/title/background/panorama_0.png", cx, y, cw, ph, 28, 128 - 100f * ph / cw, 200, Math.round(200f * ph / cw), 256, 256, 0xFFFFFFFF);
-		if (!drawn) {
-			c.gradientV(cx, y, cx + cw, y + ph, 0xFF000000 | config.menuSky.zenith, 0xFF000000 | config.menuSky.horizon);
+		// The menu itself, live: every change below shows here at once.
+		if (menuPreview == null) {
+			menuPreview = new MainMenuUi(host, MainMenuUi.previewHost(host), false, List.of(), true);
 		}
-		c.gradientV(cx, y + ph / 2, cx + cw, y + ph, 0x00000000, 0x90000000);
-		int lw = Math.min(cw - 20, 200);
-		int lh = Math.round(lw * 44 / 256f);
-		int lx = cx + (cw - lw) / 2;
-		int ly = y + (ph - lh) / 2 - 4;
-		if (!c.texture("minecraft:textures/gui/title/minecraft.png", lx, ly, lw, lh, 0, 0, 256, 44, 256, 64, 0xFFFFFFFF)) {
-			c.push();
-			c.translate(cx + 10, y + 12);
-			c.scale(2f);
-			c.text("MINECRAFT", TextFont.POSTER, 0, 0, 0xFFD0C5C0, true);
-			c.pop();
-		}
-		int ew = Math.round(lw * 106 / 256f);
-		c.texture("artlyrics:textures/gui/title/edition.png", cx + (cw - ew) / 2, ly + lh - Math.round(lw * 7 / 256f), ew, Math.round(ew * 16 / 106f),
-				0, 0, 106, 16, 106, 16, 0xFFFFFFFF);
-		y += ph + 6;
+		int ph = MainMenuUi.previewHeight(cw);
+		Draw.roundOutline(c, cx - 1, y - 1, cx + cw + 1, y + ph + 1, 2, Theme.LINE);
+		menuPreview.renderPreview(c, cx, y, cw, now);
+		y += ph + 8;
+
 		ArtlyricsConfig.MenuChoice[] choices = ArtlyricsConfig.MenuChoice.values();
 		String[] names = labels(choices, ArtlyricsConfig.MenuChoice::translationKey);
 		names[ArtlyricsConfig.MenuChoice.OTHER.ordinal()] = host.otherMenuName();
@@ -1267,10 +1279,27 @@ public final class SettingsUi {
 			config.mainMenu = choices[i];
 			host.menuChoiceChanged();
 		});
+
+		y = section(c, "artlyrics.ui.section.menu_look", y + 2);
+		ArtlyricsConfig.MenuLayout[] layouts = ArtlyricsConfig.MenuLayout.values();
+		y = rowSelector(c, "menuLayout", "artlyrics.option.menu_layout", y, config.menuLayout.ordinal(),
+				labels(layouts, ArtlyricsConfig.MenuLayout::translationKey), i -> config.menuLayout = layouts[i]);
+		ArtlyricsConfig.MenuButtons[] buttons = ArtlyricsConfig.MenuButtons.values();
+		y = rowSelector(c, "menuButtons", "artlyrics.option.menu_buttons", y, config.menuButtons.ordinal(),
+				labels(buttons, ArtlyricsConfig.MenuButtons::translationKey), i -> config.menuButtons = buttons[i]);
+		y = rowMenuColor(c, y);
+		ArtlyricsConfig.MenuBadge[] badges = ArtlyricsConfig.MenuBadge.values();
+		y = rowSelector(c, "menuBadge", "artlyrics.option.menu_badge", y, config.menuBadge.ordinal(),
+				labels(badges, ArtlyricsConfig.MenuBadge::translationKey), i -> config.menuBadge = badges[i]);
+		ArtlyricsConfig.MenuSplash[] splashes = ArtlyricsConfig.MenuSplash.values();
+		y = rowSelector(c, "menuSplash", "artlyrics.option.menu_splash", y, config.menuSplash.ordinal(),
+				labels(splashes, ArtlyricsConfig.MenuSplash::translationKey), i -> config.menuSplash = splashes[i]);
+
+		y = section(c, "artlyrics.ui.section.menu_background", y + 2);
 		ArtlyricsConfig.MenuBackground[] backgrounds = ArtlyricsConfig.MenuBackground.values();
 		y = rowSelector(c, "menuBackground", "artlyrics.option.menu_background", y, config.menuBackground.ordinal(),
 				labels(backgrounds, ArtlyricsConfig.MenuBackground::translationKey), i -> config.menuBackground = backgrounds[i]);
-		if (sky) {
+		if (config.menuBackground == ArtlyricsConfig.MenuBackground.SKY) {
 			com.artlyrics.sky.SkyTheme[] skies = com.artlyrics.sky.SkyTheme.values();
 			// Every sky but "none": the menu always has one.
 			String[] skyNames = new String[skies.length - 1];
@@ -1280,7 +1309,49 @@ public final class SettingsUi {
 			y = rowSelector(c, "menuSky", "artlyrics.option.menu_sky", y, Math.max(0, config.menuSky.ordinal() - 1), skyNames,
 					i -> config.menuSky = skies[i + 1]);
 		}
+		y = rowSlider(c, "menuDim", "artlyrics.option.menu_dim", y, config.menuDim, 0f, 0.9f,
+				Math.round(config.menuDim * 100) + "%", v -> config.menuDim = Math.round(v * 20) / 20f);
+
+		y = section(c, "artlyrics.ui.section.menu_lyrics", y + 2);
+		y = rowToggle(c, "menuLyrics", "artlyrics.option.menu_lyrics", y, config.menuLyrics, v -> config.menuLyrics = v);
+		if (config.menuLyrics) {
+			ArtlyricsConfig.MenuLyricSize[] sizes = ArtlyricsConfig.MenuLyricSize.values();
+			y = rowSelector(c, "menuLyricSize", "artlyrics.option.menu_lyric_size", y, config.menuLyricSize.ordinal(),
+					labels(sizes, ArtlyricsConfig.MenuLyricSize::translationKey), i -> config.menuLyricSize = sizes[i]);
+			y = rowToggle(c, "menuNextLine", "artlyrics.option.menu_next_line", y, config.menuNextLine, v -> config.menuNextLine = v);
+		}
 		y = rowToggle(c, "menuNotes", "artlyrics.option.menu_notes", y, config.menuNotes, v -> config.menuNotes = v);
+
+		y = section(c, "artlyrics.ui.section.menu_details", y + 2);
+		y = rowToggle(c, "menuDust", "artlyrics.option.menu_dust", y, config.menuDust, v -> config.menuDust = v);
+		y = rowToggle(c, "menuProfile", "artlyrics.option.menu_profile", y, config.menuProfile, v -> config.menuProfile = v);
+		y = rowToggle(c, "menuSwitchLink", "artlyrics.option.menu_switch_link", y, config.menuSwitchLink, v -> config.menuSwitchLink = v);
+		y = rowToggle(c, "menuClock", "artlyrics.option.menu_clock", y, config.menuClock, v -> config.menuClock = v);
+		y = rowToggle(c, "menuRealms", "artlyrics.option.menu_realms", y, config.menuRealms, v -> config.menuRealms = v);
+		y = rowToggle(c, "menuIntro", "artlyrics.option.menu_intro", y, config.menuIntro, v -> config.menuIntro = v);
+		y = rowButton(c, "menuReset", "artlyrics.option.menu_reset", "artlyrics.ui.reset", y, () -> {
+			ArtlyricsConfig d = new ArtlyricsConfig();
+			config.menuLayout = d.menuLayout;
+			config.menuButtons = d.menuButtons;
+			config.menuColor = d.menuColor;
+			config.menuBadge = d.menuBadge;
+			config.menuSplash = d.menuSplash;
+			config.menuBackground = d.menuBackground;
+			config.menuSky = d.menuSky;
+			config.menuDim = d.menuDim;
+			config.menuLyrics = d.menuLyrics;
+			config.menuLyricSize = d.menuLyricSize;
+			config.menuNextLine = d.menuNextLine;
+			config.menuNotes = d.menuNotes;
+			config.menuDust = d.menuDust;
+			config.menuProfile = d.menuProfile;
+			config.menuSwitchLink = d.menuSwitchLink;
+			config.menuClock = d.menuClock;
+			config.menuRealms = d.menuRealms;
+			config.menuIntro = d.menuIntro;
+			host.settingsChanged();
+		});
+
 		// The other menus found, so it's clear what "the other menu" is.
 		y = section(c, "artlyrics.ui.section.other_menus", y + 2);
 		List<MenuSource> others = host.otherMenus();
@@ -1301,6 +1372,43 @@ public final class SettingsUi {
 			y += 18;
 		}
 		return y + 2;
+	}
+
+	/** The menu's color: the song's (a little gradient) or one of the fixed ones, as swatches. */
+	private int rowMenuColor(Canvas c, int y) {
+		ArtlyricsConfig config = host.config();
+		ArtlyricsConfig.MenuColor[] colors = ArtlyricsConfig.MenuColor.values();
+		int size = 11;
+		int step = 14;
+		int width = colors.length * step - (step - size);
+		int top = y;
+		String id = "menuColor";
+		y = rowFrame(c, id, "artlyrics.option.menu_color", y, width);
+		int x = cx + cw - 8 - width;
+		int sy = rowMid(top) - size / 2;
+		for (ArtlyricsConfig.MenuColor color : colors) {
+			boolean on = insideContent(x - 1, sy - 2, x + size + 2, sy + size + 2);
+			float h = hover("mc:" + color, on);
+			int grow = Math.round(h);
+			if (color == ArtlyricsConfig.MenuColor.SONG) {
+				Palette p = config.palette();
+				Draw.gradientH(c, x - grow, sy - grow, x + size + grow, sy + size + grow, 0xFF000000 | p.from(), 0xFF000000 | p.to());
+			} else {
+				c.fill(x - grow, sy - grow, x + size + grow, sy + size + grow, 0xFF000000 | color.rgb);
+			}
+			if (config.menuColor == color) {
+				Draw.roundOutline(c, x - 3, sy - 3, x + size + 3, sy + size + 3, 2, Theme.TEXT);
+			}
+			if (on) {
+				tooltip = host.tr(color.translationKey());
+			}
+			contentHit(x - 1, sy - 2, x + size + 2, sy + size + 2, () -> {
+				config.menuColor = color;
+				host.settingsChanged();
+			});
+			x += step;
+		}
+		return y;
 	}
 
 	// ---- PvP ----

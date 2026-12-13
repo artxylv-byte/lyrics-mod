@@ -2,6 +2,10 @@ package com.artlyrics.ui;
 
 import com.artlyrics.config.ArtlyricsConfig;
 import com.artlyrics.config.ArtlyricsConfig.MenuBackground;
+import com.artlyrics.config.ArtlyricsConfig.MenuButtons;
+import com.artlyrics.config.ArtlyricsConfig.MenuColor;
+import com.artlyrics.config.ArtlyricsConfig.MenuLayout;
+import com.artlyrics.config.ArtlyricsConfig.MenuSplash;
 import com.artlyrics.config.ArtlyricsConfig.MenuChoice;
 import com.artlyrics.config.ArtlyricsConfig.TextFont;
 import com.artlyrics.config.Palette;
@@ -96,6 +100,9 @@ public final class MainMenuUi {
 			"Written in the sky!", "Music to mine to!"};
 	/** The height of the button stack: three rows, Mods/Artlyrics, a gap, then Options and Quit. */
 	private static final int STACK_H = 128;
+	/** The screen size the live preview lays the menu out for, before scaling it down. */
+	public static final int PREVIEW_W = 480;
+	public static final int PREVIEW_H = 270;
 	private static final int TEXT = 0xFFE0E0E0;
 	private static final int HOVER_TEXT = 0xFFFFFFA0;
 	private static final int GREY = 0xFFA0A0A0;
@@ -116,6 +123,8 @@ public final class MainMenuUi {
 	private final MenuHost menu;
 	private final boolean choosing;
 	private final List<MenuSource> added;
+	private final boolean preview;
+	private boolean blurred;
 	private boolean remember;
 	private final boolean easterEgg = Math.random() < 1.0E-4;
 	private final Map<String, Float> anim = new HashMap<>();
@@ -174,16 +183,50 @@ public final class MainMenuUi {
 	}
 
 	public MainMenuUi(UiHost host, MenuHost menu, boolean choosing, List<MenuSource> added) {
+		this(host, menu, choosing, added, false);
+	}
+
+	/**
+	 * With {@code preview} it's the small live copy on the settings' Main menu page: nothing to click, no blur, no
+	 * fade from black, and a still picture of the panorama (Minecraft's own always fills the whole screen).
+	 */
+	public MainMenuUi(UiHost host, MenuHost menu, boolean choosing, List<MenuSource> added, boolean preview) {
 		this.host = host;
 		this.menu = menu;
 		this.choosing = choosing;
 		this.added = List.copyOf(added);
+		this.preview = preview;
 		// Asked again because something new turned up: they'd remembered before, so keep remembering.
 		this.remember = !added.isEmpty();
 	}
 
 	public boolean choosing() {
 		return choosing;
+	}
+
+	/** For the live preview: a menu whose buttons do nothing (the preview can't be clicked anyway). */
+	public static MenuHost previewHost(UiHost host) {
+		return new MenuHost() {
+			@Override public void singleplayer() {}
+			@Override public void multiplayer() {}
+			@Override public void realms() {}
+			@Override public void options() {}
+			@Override public void artlyrics() {}
+			@Override public void quit() {}
+			@Override public boolean hasMods() { return host.hasModMenu(); }
+			@Override public void mods() {}
+			@Override public void language() {}
+			@Override public void accessibility() {}
+			@Override public void skin() {}
+			@Override public void credits() {}
+			@Override public void useOtherMenu() {}
+			@Override public String otherMenuName() { return host.otherMenuName(); }
+			@Override public List<MenuSource> otherMenus() { return host.otherMenus(); }
+			@Override public void choose(MenuChoice choice, boolean remember) {}
+			@Override public String versionLine() { return host.versionLine(); }
+			@Override public String playerName() { return host.playerName(); }
+			@Override public String splash() { return ""; }
+		};
 	}
 
 	/** For previews: the menu as it looks once it's in, without the first-start fade from black. */
@@ -194,14 +237,41 @@ public final class MainMenuUi {
 	// ------------------------------------------------------------------------------------------------------------
 
 	public void render(Canvas c, int mouseX, int mouseY, long nowNanos) {
+		renderAt(c, c.width(), c.height(), mouseX, mouseY, nowNanos);
+	}
+
+	/**
+	 * The live preview: the menu as it's set up right now, {@code w} wide and 16:9, at ({@code x}, {@code y}), laid
+	 * out as it would be on a {@link #PREVIEW_W} by {@link #PREVIEW_H} screen (a common size) and scaled down.
+	 */
+	public void renderPreview(Canvas c, int x, int y, int w, long nowNanos) {
+		int h = previewHeight(w);
+		now = nowNanos;
+		c.clip(x, y, x + w, y + h);
+		c.fill(x, y, x + w, y + h, 0xFF000000);
+		// The picture behind is drawn at full size: skies and covers look their best that way.
+		previewBackground(c, host.config(), x, y, w, h);
+		c.push();
+		c.translate(x, y);
+		c.scale(w / (float) PREVIEW_W);
+		renderAt(c, PREVIEW_W, PREVIEW_H, -10_000, -10_000, nowNanos);
+		c.pop();
+		c.unclip();
+	}
+
+	public static int previewHeight(int w) {
+		return Math.round(w * PREVIEW_H / (float) PREVIEW_W);
+	}
+
+	private void renderAt(Canvas c, int w, int h, int mouseX, int mouseY, long nowNanos) {
 		ArtlyricsConfig config = host.config();
 		Theme.apply(config.menuTheme);
 		if (!started) {
 			started = true;
 			openedNanos = nowNanos;
 			lastNanos = nowNanos;
-			intro = !introPlayed && !choosing;
-			if (!choosing) {
+			intro = !preview && config.menuIntro && !introPlayed && !choosing;
+			if (!choosing && !preview) {
 				introPlayed = true;
 			}
 			baseSplash = menu.splash();
@@ -225,9 +295,8 @@ public final class MainMenuUi {
 		}
 		hits.clear();
 		tooltip = null;
+		blurred = false;
 
-		int w = c.width();
-		int h = c.height();
 		float time = (now - openedNanos) / 1e9f;
 		drawBackground(c, config, w, h);
 		if (choosing) {
@@ -235,47 +304,101 @@ public final class MainMenuUi {
 		} else {
 			drawMenu(c, config, w, h, time);
 		}
-		drawTooltip(c, w, h);
+		if (!preview) {
+			drawTooltip(c, w, h);
+		}
 		if (intro) {
 			float black = 1f - Easing.clamp01(time / 1.1f);
 			if (black > 0f) {
 				c.fill(0, 0, w, h, Draw.withAlpha(0x000000, black * black));
 			}
 		}
-		lastHits = List.copyOf(hits);
+		lastHits = preview ? List.of() : List.copyOf(hits);
+	}
+
+	/** Minecraft lets a screen blur what's behind it once a frame; the preview never does (it would blur the settings). */
+	private void blurOnce(Canvas c) {
+		if (!blurred && !preview) {
+			blurred = true;
+			c.blur();
+		}
 	}
 
 	private void drawMenu(Canvas c, ArtlyricsConfig config, int w, int h, float time) {
-		drawDust(c, w, h);
+		if (config.menuDust) {
+			drawDust(c, w, h);
+		}
 		if (config.menuNotes) {
 			drawNotes(c, w, h);
 		}
-		int logoY = Math.round(8 + 22 * Easing.clamp01((h - 240) / 120f));
-		int minTop = logoY + 52 + (h >= 300 ? 14 : 6);
-		int maxTop = h - 13 - 40 - STACK_H;
-		int top = Math.max(minTop, Math.min(h / 4 + 48, maxTop));
+		MenuLayout layout = config.menuLayout;
+		boolean center = layout == MenuLayout.CENTER;
+		int stackH = stackHeight(config);
+		int logoX;
+		int logoY;
+		int top;
+		if (center) {
+			logoX = w / 2 - 128;
+			logoY = Math.round(8 + 22 * Easing.clamp01((h - 240) / 120f));
+			int minTop = logoY + 52 + (h >= 300 ? 14 : 6);
+			int maxTop = h - 13 - (config.menuLyrics ? 40 : 12) - stackH;
+			top = Math.max(minTop, Math.min(h / 4 + 48, maxTop));
+		} else {
+			// To one side, logo and buttons together in the middle of the height; the lyrics get the other side.
+			int margin = Math.max(10, Math.round(w * 0.045f));
+			logoX = layout == MenuLayout.LEFT ? margin : w - margin - 256;
+			logoY = Math.max(6, (h - 24 - (52 + 12 + stackH)) / 2);
+			top = logoY + 52 + 12;
+		}
 
 		float alpha = c.alpha();
+		String link = config.menuSwitchLink ? switchLabel(c, w, layout, logoX, logoY) : null;
+		List<Placed> corners = placeCorners(c, config, w, layout, link);
+
 		float logoIn = appear(time, intro ? 0.45f : 0f, intro ? 0.9f : 0.25f);
 		c.setAlpha(alpha * logoIn);
-		String link = switchLabel(c, w, logoY);
-		drawLogo(c, w, logoY - Math.round((1f - logoIn) * 4f));
-		drawSplash(c, w, logoY, link);
+		drawLogo(c, config, logoX, logoY - Math.round((1f - logoIn) * 4f));
+		drawSplash(c, config, logoX, logoY, layout == MenuLayout.RIGHT, corners);
 		c.setAlpha(alpha);
 
-		drawButtons(c, config, w, top, time);
+		drawButtons(c, config, logoX + 128, top, time);
 
 		float cornersIn = appear(time, intro ? 1.1f : 0.05f, 0.4f);
 		c.setAlpha(alpha * cornersIn);
-		drawProfile(c);
-		drawSwitch(c, w, link);
-		drawFooter(c, w, h);
+		drawCorners(c, corners, link == null ? "" : link);
+		drawFooter(c, w, h, center);
 		c.setAlpha(alpha);
 
+		if (!config.menuLyrics) {
+			return;
+		}
 		float lyricsIn = appear(time, intro ? 1.2f : 0.1f, 0.5f);
 		c.setAlpha(alpha * lyricsIn);
-		drawLyrics(c, config, w, top + STACK_H + 6, h - 13);
+		if (center) {
+			drawLyrics(c, config, w / 2, Math.min(Math.min(w - 40, 400), lyricsMaxW), top + stackH + 6, h - 13);
+		} else {
+			// Beside the buttons, below whatever is in that side's corner.
+			boolean left = layout == MenuLayout.LEFT;
+			int x0 = left ? logoX + 256 + 16 : 10;
+			int x1 = left ? w - 10 : logoX - 16;
+			int cornerBottom = 0;
+			for (Placed p : corners) {
+				if (p.right() == left) {
+					cornerBottom = Math.max(cornerBottom, p.y() + p.h());
+				}
+			}
+			int y0 = Math.max(logoY, cornerBottom + 8);
+			int y1 = h - (left ? 14 : 24);
+			if (x1 - x0 >= 90) {
+				drawLyrics(c, config, (x0 + x1) / 2, Math.min(400, x1 - x0), y0, y1);
+			}
+		}
 		c.setAlpha(alpha);
+	}
+
+	/** Three full rows (two without Realms), Mods and Artlyrics, a gap, then Options and Quit. */
+	private static int stackHeight(ArtlyricsConfig config) {
+		return config.menuRealms ? STACK_H : STACK_H - 24;
 	}
 
 	private static float appear(float time, float delay, float length) {
@@ -285,9 +408,33 @@ public final class MainMenuUi {
 	// ---- Background ---------------------------------------------------------------------------------------------
 
 	private void drawBackground(Canvas c, ArtlyricsConfig config, int w, int h) {
-		boolean drawn = config.menuBackground == MenuBackground.PANORAMA && c.panorama();
-		if (!drawn && !c.sky(config.menuSky.ordinal(), 0, 0, w, h)) {
-			c.gradientV(0, 0, w, h, 0xFF000000 | config.menuSky.zenith, 0xFF000000 | config.menuSky.horizon);
+		boolean cover = false;
+		if (!preview) {
+			boolean drawn = switch (config.menuBackground) {
+				case PANORAMA -> c.panorama();
+				case SKY -> c.sky(config.menuSky.ordinal(), 0, 0, w, h);
+				case COVER -> (cover = drawCoverBackground(c, config, 0, 0, w, h)) || c.panorama();
+				case COLORS -> {
+					drawColorsBackground(c, config, 0, 0, w, h);
+					yield true;
+				}
+			};
+			if (!drawn && !c.sky(config.menuSky.ordinal(), 0, 0, w, h)) {
+				c.gradientV(0, 0, w, h, 0xFF000000 | config.menuSky.zenith, 0xFF000000 | config.menuSky.horizon);
+			}
+			if (cover || config.menuBackground == MenuBackground.COLORS) {
+				// Soft as can be: a cover is a picture to set the mood, not to look at.
+				blurOnce(c);
+			}
+		} else {
+			cover = config.menuBackground == MenuBackground.COVER && coverFor(config) != null;
+		}
+		if (cover) {
+			// Covers are bright: settle them down under the white text.
+			c.fill(0, 0, w, h, 0x58000000);
+		}
+		if (config.menuDim > 0.001f) {
+			c.fill(0, 0, w, h, Draw.withAlpha(0x000000, config.menuDim));
 		}
 		// A soft grade: a little darker at the top, more at the bottom where the lyrics are.
 		c.gradientV(0, 0, w, 50, 0x38000000, 0x00000000);
@@ -295,10 +442,89 @@ public final class MainMenuUi {
 		if (choosing || host.track() == null) {
 			return;
 		}
-		// The song's color breathing up from the bottom edge, brighter on each word.
+		// The menu's color breathing up from the bottom edge, brighter on each word.
 		float beat = menu.beat();
-		int accent = config.palette().colorAt(0.5f, now / 1e9);
+		int accent = accent(config);
 		c.gradientV(0, h - 60, w, h, Draw.withAlpha(accent, 0f), Draw.withAlpha(accent, 0.06f + 0.09f * beat));
+	}
+
+	/** The preview's background, drawn at the preview's real place and size. */
+	private void previewBackground(Canvas c, ArtlyricsConfig config, int x, int y, int w, int h) {
+		switch (config.menuBackground) {
+			case SKY -> {
+				if (!c.sky(config.menuSky.ordinal(), x, y, w, h)) {
+					c.gradientV(x, y, x + w, y + h, 0xFF000000 | config.menuSky.zenith, 0xFF000000 | config.menuSky.horizon);
+				}
+			}
+			case COVER -> {
+				if (!drawCoverBackground(c, config, x, y, w, h)) {
+					panoramaSlice(c, x, y, w, h);
+				}
+			}
+			case COLORS -> drawColorsBackground(c, config, x, y, w, h);
+			default -> panoramaSlice(c, x, y, w, h);
+		}
+	}
+
+	private @Nullable CoverImage coverFor(ArtlyricsConfig config) {
+		return host.track() != null && config.cardCover ? host.cover() : null;
+	}
+
+	/** The song's cover, filling everything, drifting very slowly. False when there's no cover to show. */
+	private boolean drawCoverBackground(Canvas c, ArtlyricsConfig config, int x, int y, int w, int h) {
+		CoverImage cover = coverFor(config);
+		if (cover == null) {
+			return false;
+		}
+		double t = now / 1e9;
+		int size = Math.round(Math.max(w, h) * 1.3f);
+		int cx = x + w / 2 + (int) Math.round(Math.sin(t * 0.05) * w * 0.07);
+		int cy = y + h / 2 + (int) Math.round(Math.cos(t * 0.04) * h * 0.07);
+		return c.cover(cover, config.coverAnimate ? now / 1_000_000L : 0L, cx - size / 2, cy - size / 2, size);
+	}
+
+	/** Deep color with slow, soft lights in the menu's colors drifting through it. */
+	private void drawColorsBackground(Canvas c, ArtlyricsConfig config, int x, int y, int w, int h) {
+		int a = accentFrom(config);
+		int b = accentTo(config);
+		c.gradientV(x, y, x + w, y + h, 0xFF000000 | Palette.lerpRgb(a, 0x05040A, 0.84f), 0xFF000000 | Palette.lerpRgb(b, 0x05040A, 0.9f));
+		double t = now / 1e9;
+		float beat = menu.beat();
+		for (int i = 0; i < 4; i++) {
+			int rgb = i % 2 == 0 ? a : b;
+			float px = x + w * (0.15f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t * (0.05 + 0.017 * i) + i * 1.9)));
+			float py = y + h * (0.2f + 0.6f * (0.5f + 0.5f * (float) Math.cos(t * (0.04 + 0.013 * i) + i * 2.7)));
+			float r = Math.max(w, h) * (0.2f + 0.05f * i);
+			softLight(c, px, py, r, rgb, 0.3f + 0.1f * beat);
+		}
+	}
+
+	/** A round light fading out from its middle, as rings of faint color (the blur smooths them). */
+	private static void softLight(Canvas c, float cx, float cy, float radius, int rgb, float strength) {
+		int rings = 8;
+		for (int k = 0; k < rings; k++) {
+			float r = radius * (1f - k / (float) rings);
+			int argb = Draw.withAlpha(rgb, strength / rings * 1.6f);
+			int step = Math.max(1, Math.round(r / 18f));
+			for (float yy = -r; yy < r; yy += step) {
+				float mid = yy + step / 2f;
+				float half = r * (float) Math.sqrt(Math.max(0f, 1f - (mid / r) * (mid / r)));
+				c.fill(Math.round(cx - half), Math.round(cy + yy), Math.round(cx + half), Math.round(cy + yy + step), argb);
+			}
+		}
+	}
+
+	/** The menu's color right now: the song's, or the one picked. */
+	private int accent(ArtlyricsConfig config) {
+		return config.menuColor == MenuColor.SONG ? config.palette().colorAt(0.5f, now / 1e9) : config.menuColor.rgb;
+	}
+
+	private static int accentFrom(ArtlyricsConfig config) {
+		return config.menuColor == MenuColor.SONG ? config.palette().from() : config.menuColor.rgb;
+	}
+
+	private static int accentTo(ArtlyricsConfig config) {
+		return config.menuColor == MenuColor.SONG ? config.palette().to() : Palette.lerpRgb(config.menuColor.rgb, 0xFFFFFF, 0.45f);
 	}
 
 	/** Specks of dust floating through the light, one pixel each, a few closer and bigger. */
@@ -383,8 +609,7 @@ public final class MainMenuUi {
 
 	// ---- Logo and splash ----------------------------------------------------------------------------------------
 
-	private void drawLogo(Canvas c, int w, int y) {
-		int x = w / 2 - 128;
+	private void drawLogo(Canvas c, ArtlyricsConfig config, int x, int y) {
 		if (!c.texture(easterEgg ? LOGO_EGG : LOGO, x, y, 256, 44, 0, 0, 256, 44, 256, 64, 0xFFFFFFFF)) {
 			c.push();
 			c.translate(x + 20, y + 6);
@@ -392,15 +617,24 @@ public final class MainMenuUi {
 			c.text("MINECRAFT", TextFont.POSTER, 0, 0, 0xFFD0C5C0, true);
 			c.pop();
 		}
-		c.texture(EDITION, w / 2 - EDITION_W / 2, y + 37, EDITION_W, 16, 0, 0, EDITION_W, 16, EDITION_W, 16, 0xFFFFFFFF);
+		switch (config.menuBadge) {
+			case ARTLYRICS -> c.texture(EDITION, x + 128 - EDITION_W / 2, y + 37, EDITION_W, 16, 0, 0, EDITION_W, 16, EDITION_W, 16, 0xFFFFFFFF);
+			// Where and how Minecraft puts its own.
+			case JAVA -> c.texture(VANILLA_EDITION, x + 64, y + 37, 128, 14, 0, 0, 128, 14, 128, 16, 0xFFFFFFFF);
+			case NONE -> {
+			}
+		}
 	}
 
-	/** Minecraft's splash, tilted and pulsing; while a song plays it's about the song. */
-	private void drawSplash(Canvas c, int w, int logoY, String link) {
-		if (!splashes) {
+	/**
+	 * Minecraft's splash, tilted and pulsing at the logo's corner (the other corner, leaning the other way, when the
+	 * logo is on the right); while a song plays it can be about the song. It shrinks to keep off the corner items.
+	 */
+	private void drawSplash(Canvas c, ArtlyricsConfig config, int logoX, int logoY, boolean mirrored, List<Placed> avoid) {
+		if (!splashes || config.menuSplash == MenuSplash.OFF) {
 			return;
 		}
-		String text = splashFor(host.track());
+		String text = splashFor(config, host.track());
 		if (!text.equals(splashText)) {
 			// A new song: the splash pops in again.
 			splashSince = splashText.isEmpty() ? 0 : now;
@@ -414,29 +648,45 @@ public final class MainMenuUi {
 		if (s <= 0.01f) {
 			return;
 		}
-		// On small screens the tilted splash reaches up into the corner link; shrink it until it clears.
-		float cos = 0.9397f;
-		float sin = 0.3420f;
-		int linkLeft = w - 6 - c.textWidth(link, null) - 18;
-		for (int i = 0; i < 14; i++) {
-			float half = s * tw / 2f;
-			float right = w / 2f + 123 + half * cos;
-			float topY = logoY + 39 - half * sin - 8f * s * cos;
-			if (right < linkLeft || topY >= 24) {
-				break;
-			}
+		float ax = mirrored ? logoX + 5 : logoX + 251;
+		float ay = logoY + 39;
+		float degrees = mirrored ? 20f : -20f;
+		for (int i = 0; i < 14 && splashTouches(ax, ay, degrees, s, tw, avoid); i++) {
 			s *= 0.94f;
 		}
 		c.push();
-		c.translate(w / 2f + 123, logoY + 39);
-		c.rotate(-20f);
+		c.translate(ax, ay);
+		c.rotate(degrees);
 		c.scale(s);
 		c.text(text, null, -tw / 2, -8, 0xFFFFFF00, true);
 		c.pop();
 	}
 
-	private String splashFor(@Nullable NowPlaying track) {
-		if (track == null || track.title() == null || track.title().isBlank()) {
+	/** Whether the tilted splash would run into one of {@code avoid}: checked at points along it. */
+	private static boolean splashTouches(float ax, float ay, float degrees, float s, int tw, List<Placed> avoid) {
+		if (avoid.isEmpty()) {
+			return false;
+		}
+		double r = Math.toRadians(degrees);
+		float cos = (float) Math.cos(r);
+		float sin = (float) Math.sin(r);
+		float half = 5f * s;
+		for (int k = 0; k <= 12; k++) {
+			float lx = (k / 12f - 0.5f) * tw * s;
+			float ly = -4f * s;
+			float px = ax + lx * cos - ly * sin;
+			float py = ay + lx * sin + ly * cos;
+			for (Placed p : avoid) {
+				if (px + half > p.x() - 2 && px - half < p.x() + p.w() + 2 && py + half > p.y() - 2 && py - half < p.y() + p.h() + 2) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private String splashFor(ArtlyricsConfig config, @Nullable NowPlaying track) {
+		if (config.menuSplash == MenuSplash.MINECRAFT || track == null || track.title() == null || track.title().isBlank()) {
 			return baseSplash != null && !baseSplash.isBlank() ? baseSplash : SPLASHES[fallbackSplash];
 		}
 		String title = track.title().strip();
@@ -460,30 +710,32 @@ public final class MainMenuUi {
 
 	// ---- Buttons ------------------------------------------------------------------------------------------------
 
-	private void drawButtons(Canvas c, ArtlyricsConfig config, int w, int top, float time) {
-		int accent = config.palette().colorAt(0.5f, now / 1e9);
-		int x = w / 2 - 100;
+	private void drawButtons(Canvas c, ArtlyricsConfig config, int middle, int top, float time) {
+		int accent = accent(config);
+		int x = middle - 100;
 		int y = top;
 		int row = 0;
-		button(c, accent, "singleplayer", x, y, 200, host.tr("menu.singleplayer"), null, menu::singleplayer, buttonIn(time, row++));
+		button(c, config, accent, "singleplayer", x, y, 200, host.tr("menu.singleplayer"), null, menu::singleplayer, buttonIn(time, row++));
 		y += 24;
-		button(c, accent, "multiplayer", x, y, 200, host.tr("menu.multiplayer"), null, menu::multiplayer, buttonIn(time, row++));
+		button(c, config, accent, "multiplayer", x, y, 200, host.tr("menu.multiplayer"), null, menu::multiplayer, buttonIn(time, row++));
 		y += 24;
-		button(c, accent, "realms", x, y, 200, host.tr("menu.online"), null, menu::realms, buttonIn(time, row++));
-		y += 24;
+		if (config.menuRealms) {
+			button(c, config, accent, "realms", x, y, 200, host.tr("menu.online"), null, menu::realms, buttonIn(time, row++));
+			y += 24;
+		}
 		float in = buttonIn(time, row++);
 		if (menu.hasMods()) {
-			button(c, accent, "mods", x, y, 98, host.tr("artlyrics.menu.mods"), null, menu::mods, in);
-			button(c, accent, "artlyrics", x + 102, y, 98, host.tr("artlyrics.menu.artlyrics"), "note", menu::artlyrics, in);
+			button(c, config, accent, "mods", x, y, 98, host.tr("artlyrics.menu.mods"), null, menu::mods, in);
+			button(c, config, accent, "artlyrics", x + 102, y, 98, host.tr("artlyrics.menu.artlyrics"), "note", menu::artlyrics, in);
 		} else {
-			button(c, accent, "artlyrics", x, y, 200, host.tr("artlyrics.menu.artlyrics"), "note", menu::artlyrics, in);
+			button(c, config, accent, "artlyrics", x, y, 200, host.tr("artlyrics.menu.artlyrics"), "note", menu::artlyrics, in);
 		}
 		y += 36;
 		in = buttonIn(time, row);
-		iconButton(c, accent, "language", x - 24, y, "icon/language", host.tr("options.language"), menu::language, in);
-		button(c, accent, "options", x, y, 98, host.tr("menu.options"), null, menu::options, in);
-		button(c, accent, "quit", x + 102, y, 98, host.tr("menu.quit"), null, menu::quit, in);
-		iconButton(c, accent, "accessibility", x + 204, y, "icon/accessibility", host.tr("options.accessibility"), menu::accessibility, in);
+		iconButton(c, config, accent, "language", x - 24, y, "icon/language", host.tr("options.language"), menu::language, in);
+		button(c, config, accent, "options", x, y, 98, host.tr("menu.options"), null, menu::options, in);
+		button(c, config, accent, "quit", x + 102, y, 98, host.tr("menu.quit"), null, menu::quit, in);
+		iconButton(c, config, accent, "accessibility", x + 204, y, "icon/accessibility", host.tr("options.accessibility"), menu::accessibility, in);
 	}
 
 	private float buttonIn(float time, int row) {
@@ -495,8 +747,9 @@ public final class MainMenuUi {
 		return focus != null ? id.equals(focus) : inside(x0, y0, x1, y1);
 	}
 
-	/** One of the menu's buttons: smoked glass with a fine edge, white-edged and warm when pointed at. */
-	private void button(Canvas c, int accent, String id, int x, int y, int w, String label, @Nullable String icon, Runnable action, float in) {
+	/** One of the menu's buttons, in the chosen style. */
+	private void button(Canvas c, ArtlyricsConfig config, int accent, String id, int x, int y, int w, String label, @Nullable String icon,
+						Runnable action, float in) {
 		if (in <= 0.01f) {
 			return;
 		}
@@ -504,22 +757,47 @@ public final class MainMenuUi {
 		c.setAlpha(alpha * in);
 		y += Math.round((1f - in) * 6f);
 		float hv = smooth("b:" + id, active(id, x, y, x + w, y + 20) ? 1f : 0f, 18f);
-		frame(c, accent, x, y, w, 20, hv);
+		MenuButtons style = config.menuButtons;
+		// In a side column, plain words line up along that side, like a list.
+		int align = style == MenuButtons.CLEAR ? switch (config.menuLayout) {
+			case LEFT -> -1;
+			case RIGHT -> 1;
+			default -> 0;
+		} : 0;
+		int color = switch (style) {
+			case CLASSIC -> {
+				if (!c.vanillaSprite(hv > 0.5f ? "widget/button_highlighted" : "widget/button", x, y, w, 20, 0xFFFFFFFF)) {
+					frame(c, accent, x, y, w, 20, hv);
+				}
+				yield 0xFFFFFFFF;
+			}
+			case CLEAR -> {
+				clearBar(c, accent, x, y, w, 20, hv, align);
+				yield Draw.lerpArgb(0xFFE6E6E6, 0xFFFFFFFF, hv);
+			}
+			default -> {
+				frame(c, accent, x, y, w, 20, hv);
+				yield Draw.lerpArgb(TEXT, HOVER_TEXT, hv);
+			}
+		};
 		int tw = c.textWidth(label, null);
-		int color = Draw.lerpArgb(TEXT, HOVER_TEXT, hv);
+		int total = icon != null ? 14 + tw : tw;
+		int tx = switch (align) {
+			case -1 -> x + 8 + Math.round(4 * hv);
+			case 1 -> x + w - 8 - total - Math.round(4 * hv);
+			default -> x + (w - total) / 2;
+		};
 		if (icon != null) {
-			int total = 14 + tw;
-			int tx = x + (w - total) / 2;
-			c.icon(icon, tx, y + 5, Draw.lerpArgb(0xFFB8B8B8, accent | 0xFF000000, hv));
-			c.text(label, null, tx + 14, y + 6, color, true);
-		} else {
-			c.text(label, null, x + (w - tw) / 2, y + 6, color, true);
+			int iconColor = style == MenuButtons.CLASSIC ? 0xFFFFFFFF : Draw.lerpArgb(0xFFB8B8B8, accent | 0xFF000000, hv);
+			c.icon(icon, tx, y + 5, iconColor);
+			tx += 14;
 		}
+		c.text(label, null, tx, y + 6, color, true);
 		c.setAlpha(alpha);
 		hits.add(new Hit(id, x, y, x + w, y + 20, action, true));
 	}
 
-	private void iconButton(Canvas c, int accent, String id, int x, int y, String sprite, String tip, Runnable action, float in) {
+	private void iconButton(Canvas c, ArtlyricsConfig config, int accent, String id, int x, int y, String sprite, String tip, Runnable action, float in) {
 		if (in <= 0.01f) {
 			return;
 		}
@@ -528,7 +806,15 @@ public final class MainMenuUi {
 		y += Math.round((1f - in) * 6f);
 		boolean on = active(id, x, y, x + 20, y + 20);
 		float hv = smooth("b:" + id, on ? 1f : 0f, 18f);
-		frame(c, accent, x, y, 20, 20, hv);
+		switch (config.menuButtons) {
+			case CLASSIC -> {
+				if (!c.vanillaSprite(hv > 0.5f ? "widget/button_highlighted" : "widget/button", x, y, 20, 20, 0xFFFFFFFF)) {
+					frame(c, accent, x, y, 20, 20, hv);
+				}
+			}
+			case CLEAR -> clearBar(c, accent, x, y, 20, 20, hv, 0);
+			default -> frame(c, accent, x, y, 20, 20, hv);
+		}
 		if (!c.vanillaSprite(sprite, x + 3, y + 3, 15, 15, 0xFFFFFFFF)) {
 			c.icon(id.equals("language") ? "compass" : "eye", x + 5, y + 5, 0xFFE0E0E0);
 		}
@@ -556,63 +842,149 @@ public final class MainMenuUi {
 		}
 	}
 
+	/**
+	 * The plain style: nothing until pointed at, then a soft dark bar (fading toward the far side when the words sit
+	 * to one side) and a line in the menu's color under the words.
+	 */
+	private static void clearBar(Canvas c, int accent, int x, int y, int w, int h, float hv, int align) {
+		if (hv <= 0.01f) {
+			return;
+		}
+		int dark = Draw.withAlpha(0x000000, 0.5f * hv);
+		int none = Draw.withAlpha(0x000000, 0f);
+		switch (align) {
+			case -1 -> Draw.gradientH(c, x, y, x + w, y + h, dark, none);
+			case 1 -> Draw.gradientH(c, x, y, x + w, y + h, none, dark);
+			default -> {
+				Draw.gradientH(c, x, y, x + w / 2, y + h, none, dark);
+				Draw.gradientH(c, x + w / 2, y, x + w, y + h, dark, none);
+			}
+		}
+		int line = Draw.withAlpha(accent, 0.9f * hv);
+		int len = Math.round(w * (align == 0 ? 0.6f : 0.8f) * hv);
+		int lx = switch (align) {
+			case -1 -> x;
+			case 1 -> x + w - len;
+			default -> x + (w - len) / 2;
+		};
+		c.fill(lx, y + h - 1, lx + len, y + h, line);
+		if (align != 0) {
+			// A small mark at the side the words start from.
+			int mx = align < 0 ? x : x + w - 2;
+			c.fill(mx, y + 3, mx + 2, y + h - 3, Draw.withAlpha(accent, hv));
+		}
+	}
+
 	// ---- Corners ------------------------------------------------------------------------------------------------
 
-	/** Top left: the player's face and name; opens skin customization. */
-	private void drawProfile(Canvas c) {
-		String name = menu.playerName();
-		int x = 6;
-		int y = 6;
-		int tw = c.textWidth(name, null);
-		boolean on = active("profile", x - 2, y - 2, x + 22 + tw, y + 18);
-		float hv = smooth("profile", on ? 1f : 0f, 16f);
-		c.fill(x - 1, y - 1, x + 17, y + 17, Draw.lerpArgb(0xA0000000, 0xFFFFFFFF, hv));
-		if (!c.playerFace(x, y, 16)) {
-			// A plain face where the skin can't be drawn.
-			c.fill(x, y, x + 16, y + 16, 0xFF7A5539);
-			c.fill(x, y, x + 16, y + 4, 0xFF3B2A1C);
-			c.fill(x + 4, y + 8, x + 6, y + 10, 0xFFFFFFFF);
-			c.fill(x + 10, y + 8, x + 12, y + 10, 0xFFFFFFFF);
-			c.fill(x + 5, y + 8, x + 6, y + 10, 0xFF4B3A8C);
-			c.fill(x + 10, y + 8, x + 11, y + 10, 0xFF4B3A8C);
+	/** Something in a top corner: the player, the link to the other menu or the clock, where it goes. */
+	private record Placed(String kind, int x, int y, int w, int h, boolean right) {
+	}
+
+	/**
+	 * Puts the corner items: with the logo in the middle the player and clock go top left and the link top right;
+	 * with the logo to one side they all stack in the other side's corner.
+	 */
+	private List<Placed> placeCorners(Canvas c, ArtlyricsConfig config, int w, MenuLayout layout, @Nullable String link) {
+		List<Placed> out = new ArrayList<>();
+		int[] next = {6, 6};
+		if (config.menuProfile) {
+			place(out, next, w, "profile", 22 + c.textWidth(menu.playerName(), null), 16, 20, layout == MenuLayout.LEFT);
 		}
-		c.text(name, null, x + 22, y + 4, Draw.lerpArgb(0xFFFFFFFF, HOVER_TEXT, hv), true);
+		if (link != null) {
+			place(out, next, w, "switch", 14 + c.textWidth(link, null), 16, 18, layout != MenuLayout.RIGHT);
+		}
+		if (config.menuClock) {
+			place(out, next, w, "clock", c.textWidth(clockText(), null), 12, 14, layout == MenuLayout.LEFT);
+		}
+		return out;
+	}
+
+	private static void place(List<Placed> out, int[] next, int w, String kind, int width, int height, int step, boolean right) {
+		int side = right ? 1 : 0;
+		out.add(new Placed(kind, right ? w - 6 - width : 6, next[side], width, height, right));
+		next[side] += step;
+	}
+
+	private void drawCorners(Canvas c, List<Placed> corners, String link) {
+		for (Placed p : corners) {
+			switch (p.kind()) {
+				case "profile" -> drawProfile(c, p);
+				case "switch" -> drawSwitch(c, p, link);
+				default -> drawClock(c, p);
+			}
+		}
+	}
+
+	/** The player's face and name; opens skin customization. The face goes on the outside edge. */
+	private void drawProfile(Canvas c, Placed p) {
+		String name = menu.playerName();
+		boolean on = active("profile", p.x() - 2, p.y() - 2, p.x() + p.w() + 2, p.y() + 18);
+		float hv = smooth("profile", on ? 1f : 0f, 16f);
+		int fx = p.right() ? p.x() + p.w() - 16 : p.x();
+		int y = p.y();
+		c.fill(fx - 1, y - 1, fx + 17, y + 17, Draw.lerpArgb(0xA0000000, 0xFFFFFFFF, hv));
+		if (!c.playerFace(fx, y, 16)) {
+			// A plain face where the skin can't be drawn.
+			c.fill(fx, y, fx + 16, y + 16, 0xFF7A5539);
+			c.fill(fx, y, fx + 16, y + 4, 0xFF3B2A1C);
+			c.fill(fx + 4, y + 8, fx + 6, y + 10, 0xFFFFFFFF);
+			c.fill(fx + 10, y + 8, fx + 12, y + 10, 0xFFFFFFFF);
+			c.fill(fx + 5, y + 8, fx + 6, y + 10, 0xFF4B3A8C);
+			c.fill(fx + 10, y + 8, fx + 11, y + 10, 0xFF4B3A8C);
+		}
+		c.text(name, null, p.right() ? p.x() : p.x() + 22, y + 4, Draw.lerpArgb(0xFFFFFFFF, HOVER_TEXT, hv), true);
 		if (on) {
 			tooltip = host.tr("options.skinCustomisation");
 		}
-		hits.add(new Hit("profile", x - 2, y - 2, x + 22 + tw, y + 18, menu::skin, true));
+		hits.add(new Hit("profile", p.x() - 2, p.y() - 2, p.x() + p.w() + 2, p.y() + 18, menu::skin, true));
 	}
 
-	/** Top right: switch to the other main menu for now. */
-	private void drawSwitch(Canvas c, int w, String label) {
+	/** Switch to the other main menu for now. */
+	private void drawSwitch(Canvas c, Placed p, String label) {
+		int x = p.x() + 14;
+		int y = p.y() + 4;
 		int tw = c.textWidth(label, null);
-		int x = w - 6 - tw;
-		int y = 10;
-		boolean on = active("switch", x - 16, y - 4, w - 2, y + 12);
+		boolean on = active("switch", p.x() - 2, p.y(), p.x() + p.w() + 4, p.y() + p.h());
 		float hv = smooth("switch", on ? 1f : 0f, 16f);
 		if (on && !label.equals(switchLabel())) {
 			tooltip = switchLabel();
 		}
 		int color = Draw.lerpArgb(0xFFC8C8C8, 0xFFFFFFFF, hv);
-		c.icon("move", x - 14, y - 1, color);
+		c.icon("move", p.x(), y - 1, color);
 		c.text(label, null, x, y, color, true);
 		if (hv > 0.02f) {
 			c.fill(x, y + 9, x + Math.round(tw * hv), y + 10, color);
 		}
-		hits.add(new Hit("switch", x - 16, y - 4, w - 2, y + 12, menu::useOtherMenu, true));
+		hits.add(new Hit("switch", p.x() - 2, p.y(), p.x() + p.w() + 4, p.y() + p.h(), menu::useOtherMenu, true));
+	}
+
+	private void drawClock(Canvas c, Placed p) {
+		c.text(clockText(), null, p.x(), p.y() + 2, 0xFFD8D8D8, true);
+	}
+
+	/** The time in the player's own style ("14:32", "2:32 PM"). */
+	private static String clockText() {
+		String t = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT));
+		// Some styles put a narrow no-break space before AM/PM, which Minecraft's font may not have.
+		return t.replace(' ', ' ').replace(' ', ' ');
 	}
 
 	private String switchLabel() {
 		return String.format(Locale.ROOT, host.tr("artlyrics.menu.use_other"), menu.otherMenuName());
 	}
 
-	/** The corner link's text: in full, just the menu's name, or nothing (an icon with a tooltip) when the logo is near. */
-	private String switchLabel(Canvas c, int w, int logoY) {
+	/**
+	 * The corner link's text: in full, just the menu's name, or nothing (an icon with a tooltip) when the logo leaves
+	 * too little room beside it.
+	 */
+	private String switchLabel(Canvas c, int w, MenuLayout layout, int logoX, int logoY) {
 		String full = switchLabel();
-		if (logoY >= 24) {
-			return full;
-		}
-		int room = w - 6 - (w / 2 + 128 + 6) - 16;
+		int room = switch (layout) {
+			case CENTER -> logoY >= 24 ? Integer.MAX_VALUE : w - 6 - (logoX + 256 + 6) - 16;
+			case LEFT -> w - 6 - (logoX + 256 + 8) - 16;
+			case RIGHT -> logoX - 8 - 6 - 16;
+		};
 		if (c.textWidth(full, null) <= room) {
 			return full;
 		}
@@ -620,7 +992,7 @@ public final class MainMenuUi {
 		return c.textWidth(name, null) <= room ? name : "";
 	}
 
-	private void drawFooter(Canvas c, int w, int h) {
+	private void drawFooter(Canvas c, int w, int h, boolean center) {
 		String version = menu.versionLine();
 		c.text(version, null, 2, h - 10, 0xFFFFFFFF, true);
 		String credits = host.tr("title.credits");
@@ -632,19 +1004,23 @@ public final class MainMenuUi {
 			c.fill(cx, h - 1, cx + cw, h, 0xFFFFFFFF);
 		}
 		hits.add(new Hit("credits", cx, h - 10, w, h, menu::credits, false));
-		drawClaim(c, w, h);
+		drawClaim(c, w, h, center);
 	}
 
 	/**
 	 * Above the version line: Artlyrics' own copyright ("Artlyrics 1.16.1 · © 2026 ArtxyLV", or just the owner when
 	 * the screen is narrow). Pointing at it shows the whole notice. Mojang's line in the other corner stays as it is.
 	 */
-	private void drawClaim(Canvas c, int w, int h) {
+	private void drawClaim(Canvas c, int w, int h, boolean center) {
 		String owner = host.tr("artlyrics.copyright.owner");
-		String full = "Artlyrics " + shortVersion() + " \u00b7 " + owner;
+		String full = "Artlyrics " + shortVersion() + " · " + owner;
 		String claim = full;
 		lyricsMaxW = 400;
-		if (h < 330) {
+		if (!center) {
+			if (c.textWidth(full, null) > w / 2 - 20) {
+				claim = owner;
+			}
+		} else if (h < 330) {
 			// Here the lyrics reach down beside it: keep them clear of the corner.
 			if (w - 2 * (c.textWidth(full, null) + 8) < 300) {
 				claim = owner;
@@ -668,27 +1044,30 @@ public final class MainMenuUi {
 
 	// ---- Lyrics, like subtitles ---------------------------------------------------------------------------------
 
-	private void drawLyrics(Canvas c, ArtlyricsConfig config, int w, int top, int bottom) {
+	/** The lyrics centred on {@code cx}, at most {@code maxW} wide, in the room from {@code top} to {@code bottom}. */
+	private void drawLyrics(Canvas c, ArtlyricsConfig config, int cx, int maxW, int top, int bottom) {
 		int room = bottom - top;
-		int cx = w / 2;
-		int maxW = Math.min(Math.min(w - 40, 400), lyricsMaxW);
 		NowPlaying track = host.track();
 		if (track == null) {
 			item = null;
-			drawIdle(c, cx, top + Math.max(0, (room - 9) / 2));
+			drawIdle(c, cx, maxW, top + Math.max(0, (room - 9) / 2));
 			return;
 		}
 		boolean hover = inside(cx - maxW / 2, top, cx + maxW / 2, bottom);
 		float hv = smooth("lyrics", hover ? 1f : 0f, 10f);
-		float scale = room >= 62 ? 1.5f : room >= 40 ? 1.25f : 1f;
+		float fit = room >= 62 ? 1.5f : room >= 40 ? 1.25f : 1f;
 		boolean caption = room >= 30;
 		int maxRows = room >= 76 ? 2 : 1;
+		// The size picked, as far as the room allows.
+		float scale = fit * config.menuLyricSize.factor;
+		int maxScale = Math.max(1, (room - (caption ? 13 : 0) - 6) / (maxRows * 10));
+		scale = Math.max(0.75f, Math.min(scale, Math.max(fit, maxScale)));
 		int slotH = Math.round(maxRows * 10 * scale);
-		boolean showNext = room >= (caption ? 13 : 0) + slotH + 4 + 9 + 8;
+		boolean showNext = config.menuNextLine && room >= (caption ? 13 : 0) + slotH + 4 + 9 + 8;
 		int contentH = (caption ? 13 : 0) + slotH + (showNext ? 13 : 0) + 6;
 		int y = top + Math.max(0, (room - contentH) / 2);
 		if (caption) {
-			drawCaption(c, config, track, cx, y, hv);
+			drawCaption(c, config, track, cx, Math.min(260, maxW), y, hv);
 			y += 13;
 		}
 		int slotY = y;
@@ -715,7 +1094,7 @@ public final class MainMenuUi {
 			}
 			List<LyricLine> lines = lyrics.lines();
 			TextFont font = SongCardView.cardFont(config.font);
-			int accent = config.palette().colorAt(0.5f, now / 1e9);
+			int accent = accent(config);
 			// The one going away slides up and fades.
 			if (oldItem != null) {
 				drawItem(c, config, lines, oldItem, t, font, accent, cx, slotY - p * (slotH * 0.6f + 6), scale * (1f - 0.08f * p), 1f - p, maxW, maxRows, slotH, false);
@@ -921,14 +1300,14 @@ public final class MainMenuUi {
 	}
 
 	/** "Title · Artist" with a tiny cover; the media buttons show beside it while pointed at. */
-	private void drawCaption(Canvas c, ArtlyricsConfig config, NowPlaying track, int cx, int y, float hv) {
+	private void drawCaption(Canvas c, ArtlyricsConfig config, NowPlaying track, int cx, int maxW, int y, float hv) {
 		String text = track.title() == null ? "" : track.title();
 		if (track.artist() != null && !track.artist().isBlank()) {
 			text += "  ·  " + track.artist();
 		}
-		text = Draw.ellipsize(c, text, null, 260);
-		int tw = c.textWidth(text, null);
 		CoverImage cover = config.cardCover ? host.cover() : null;
+		text = Draw.ellipsize(c, text, null, maxW - (cover != null ? 13 : 0));
+		int tw = c.textWidth(text, null);
 		int coverW = cover != null ? 13 : 0;
 		int x = cx - (tw + coverW) / 2;
 		if (cover != null) {
@@ -961,8 +1340,7 @@ public final class MainMenuUi {
 		long pos = host.positionMs();
 		if (track.durationMs() > 0) {
 			int filled = x0 + Math.round(w * Math.min(1f, pos / (float) track.durationMs()));
-			Palette palette = config.palette();
-			Draw.gradientH(c, x0, y, Math.max(x0 + 1, filled), y + 1, 0xE0000000 | palette.from(), 0xE0000000 | palette.to());
+			Draw.gradientH(c, x0, y, Math.max(x0 + 1, filled), y + 1, 0xE0000000 | accentFrom(config), 0xE0000000 | accentTo(config));
 			c.fill(filled, y - 1, filled + 1, y + 2, 0xFFFFFFFF);
 		}
 		if (hv > 0.02f) {
@@ -976,31 +1354,41 @@ public final class MainMenuUi {
 		}
 	}
 
-	/** Nothing playing: a quiet hint and the demo song. */
-	private void drawIdle(Canvas c, int cx, int y) {
-		String hint = "♪  " + host.tr("artlyrics.menu.idle");
-		String sep = "   ·   ";
+	/** Nothing playing: a quiet hint and the demo song, on two rows when there isn't room for one. */
+	private void drawIdle(Canvas c, int cx, int maxW, int y) {
+		String hint = "\u266a  " + host.tr("artlyrics.menu.idle");
+		String sep = "   \u00b7   ";
 		String demo = host.tr("artlyrics.menu.try_demo");
 		int hw = c.textWidth(hint, null);
 		int sw = c.textWidth(sep, null);
 		int dw = c.textWidth(demo, null);
-		int x = cx - (hw + sw + dw) / 2;
-		c.text(hint, null, x, y, GREY, true);
-		c.text(sep, null, x + hw, y, 0xFF707070, true);
-		int dx = x + hw + sw;
-		boolean on = active("demo", dx - 2, y - 3, dx + dw + 2, y + 11);
+		int dx;
+		int dy;
+		if (hw + sw + dw <= maxW) {
+			int x = cx - (hw + sw + dw) / 2;
+			c.text(hint, null, x, y, GREY, true);
+			c.text(sep, null, x + hw, y, 0xFF707070, true);
+			dx = x + hw + sw;
+			dy = y;
+		} else {
+			hint = Draw.ellipsize(c, hint, null, maxW);
+			c.text(hint, null, cx - c.textWidth(hint, null) / 2, y - 6, GREY, true);
+			dx = cx - dw / 2;
+			dy = y + 7;
+		}
+		boolean on = active("demo", dx - 2, dy - 3, dx + dw + 2, dy + 11);
 		float hv = smooth("demo", on ? 1f : 0f, 16f);
 		int color = Draw.lerpArgb(0xFFFFFFFF, HOVER_TEXT, hv);
-		c.text(demo, null, dx, y, color, true);
-		c.fill(dx, y + 9, dx + Math.round(dw * (0.35f + 0.65f * hv)), y + 10, Draw.withAlpha(color & 0xFFFFFF, 0.5f + 0.5f * hv));
-		hits.add(new Hit("demo", dx - 2, y - 3, dx + dw + 2, y + 11, () -> host.setDemoActive(true), true));
+		c.text(demo, null, dx, dy, color, true);
+		c.fill(dx, dy + 9, dx + Math.round(dw * (0.35f + 0.65f * hv)), dy + 10, Draw.withAlpha(color & 0xFFFFFF, 0.5f + 0.5f * hv));
+		hits.add(new Hit("demo", dx - 2, dy - 3, dx + dw + 2, dy + 11, () -> host.setDemoActive(true), true));
 	}
 
 	// ---- Chooser ------------------------------------------------------------------------------------------------
 
 	/** Which main menu? Two picture cards over the blurred panorama, and a "remember" box. */
 	private void drawChooser(Canvas c, ArtlyricsConfig config, int w, int h, float time) {
-		c.blur();
+		blurOnce(c);
 		c.fill(0, 0, w, h, 0x70000000);
 		float in = Easing.outCubic(Easing.clamp01(time / 0.45f));
 		float alpha = c.alpha();
@@ -1117,16 +1505,10 @@ public final class MainMenuUi {
 	}
 
 	private void previewArtlyrics(Canvas c, ArtlyricsConfig config, int x, int y, int w, int h) {
-		if (config.menuBackground == MenuBackground.SKY) {
-			if (!c.sky(config.menuSky.ordinal(), x, y, w, h)) {
-				c.gradientV(x, y, x + w, y + h, 0xFF000000 | config.menuSky.zenith, 0xFF000000 | config.menuSky.horizon);
-			}
-		} else {
-			panoramaSlice(c, x, y, w, h);
-		}
+		previewBackground(c, config, x, y, w, h);
 		c.gradientV(x, y + h / 2, x + w, y + h, 0x00000000, 0xB0000000);
 		miniLogo(c, x, y, w, h, true);
-		int accent = config.palette().colorAt(0.5f, now / 1e9);
+		int accent = accent(config);
 		int bw = Math.round(w * 0.46f);
 		int bh = Math.max(4, Math.round(w * 0.046f));
 		int by = y + Math.round(h * 0.42f);

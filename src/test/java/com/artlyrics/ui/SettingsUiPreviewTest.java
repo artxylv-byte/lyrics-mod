@@ -237,6 +237,65 @@ class SettingsUiPreviewTest {
 					size[0], size[1], 14, size[1] - 16, 6_200, 0.8f, OUT.resolve("main-menu-copyright-" + size[0] + ".png"));
 		}
 		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 0, "page-main-menu", W, H);
+		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 0, "page-main-menu-427", 427, 240);
+		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 260, "page-main-menu-2", W, H);
+		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 560, "page-main-menu-3", W, H);
+		FakeHost tuned = new FakeHost();
+		tuned.config.menuLayout = com.artlyrics.config.ArtlyricsConfig.MenuLayout.LEFT;
+		tuned.config.menuButtons = com.artlyrics.config.ArtlyricsConfig.MenuButtons.CLEAR;
+		tuned.config.menuBackground = com.artlyrics.config.ArtlyricsConfig.MenuBackground.COVER;
+		render(tuned, SettingsUi.Page.MAIN_MENU, 0, "page-main-menu-tuned", W, H);
+	}
+
+	/** The menu's looks: layouts, button styles, backgrounds and colors. */
+	@Test
+	void renderMenuLooks() throws Exception {
+		MainMenuUi.skipIntro();
+		MenuSource toads = new MenuSource(MenuSource.Kind.MOD, "mod:toadsvisuals", "Toad's Visuals", "3.0.0", null);
+		record Look(String name, java.util.function.Consumer<com.artlyrics.config.ArtlyricsConfig> set) { }
+		java.util.List<Look> looks = java.util.List.of(
+				new Look("left-clear-cover", c -> {
+					c.menuLayout = com.artlyrics.config.ArtlyricsConfig.MenuLayout.LEFT;
+					c.menuButtons = com.artlyrics.config.ArtlyricsConfig.MenuButtons.CLEAR;
+					c.menuBackground = com.artlyrics.config.ArtlyricsConfig.MenuBackground.COVER;
+				}),
+				new Look("right-classic-colors", c -> {
+					c.menuLayout = com.artlyrics.config.ArtlyricsConfig.MenuLayout.RIGHT;
+					c.menuButtons = com.artlyrics.config.ArtlyricsConfig.MenuButtons.CLASSIC;
+					c.menuBackground = com.artlyrics.config.ArtlyricsConfig.MenuBackground.COLORS;
+					c.menuColor = com.artlyrics.config.ArtlyricsConfig.MenuColor.EMBER;
+					c.menuClock = true;
+				}),
+				new Look("center-sky-amethyst", c -> {
+					c.menuBackground = com.artlyrics.config.ArtlyricsConfig.MenuBackground.SKY;
+					c.menuColor = com.artlyrics.config.ArtlyricsConfig.MenuColor.AMETHYST;
+					c.menuBadge = com.artlyrics.config.ArtlyricsConfig.MenuBadge.JAVA;
+					c.menuLyricSize = com.artlyrics.config.ArtlyricsConfig.MenuLyricSize.LARGE;
+					c.menuClock = true;
+				}),
+				new Look("center-minimal", c -> {
+					c.menuLyrics = false;
+					c.menuProfile = false;
+					c.menuSwitchLink = false;
+					c.menuSplash = com.artlyrics.config.ArtlyricsConfig.MenuSplash.OFF;
+					c.menuBadge = com.artlyrics.config.ArtlyricsConfig.MenuBadge.NONE;
+					c.menuRealms = false;
+					c.menuDim = 0.5f;
+				}));
+		for (Look look : looks) {
+			for (int[] size : new int[][] {{640, 360}, {427, 240}}) {
+				FakeHost host = new FakeHost();
+				look.set().accept(host.config);
+				// Pointing at Multiplayer, to show the buttons' hover.
+				int bx = switch (host.config.menuLayout) {
+					case LEFT -> Math.max(10, Math.round(size[0] * 0.045f)) + 128;
+					case RIGHT -> size[0] - Math.max(10, Math.round(size[0] * 0.045f)) - 128;
+					default -> size[0] / 2;
+				};
+				playMenu(host, new MainMenuUi(host, previewMenu(java.util.List.of(toads)), false, java.util.List.of()),
+						size[0], size[1], bx, size[1] == 360 ? 172 : 104, 6_200, 1.2f, OUT.resolve("menu-look-" + look.name() + "-" + size[0] + ".png"));
+			}
+		}
 	}
 
 	@Test
@@ -501,7 +560,22 @@ class SettingsUiPreviewTest {
 
 		@Override
 		public String version() {
-			return "1.16.1";
+			return "1.17.0";
+		}
+
+		@Override
+		public String playerName() {
+			return "Steve";
+		}
+
+		@Override
+		public String versionLine() {
+			return "Minecraft 1.21.11/Fabric (Modded)";
+		}
+
+		@Override
+		public boolean hasModMenu() {
+			return true;
 		}
 
 		@Override

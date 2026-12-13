@@ -74,6 +74,21 @@ When the game starts, Artlyrics asks which main menu you want. Each choice shows
   - note particles in Minecraft's note colors, one for every sung word.
   The link in the top right switches to the other menu for now.
 
+**Make it yours.** The Main menu page has a live copy of the menu at the top, so every change shows as you make it:
+
+- **Layout**: logo and buttons in the middle with the lyrics underneath, or to the left or right with the lyrics
+  beside them.
+- **Buttons**: smoked glass, Minecraft's own stone buttons, or just the words (a soft bar and a line in the menu's
+  color when you point at one).
+- **Color**: the song's own colors, or Amethyst, Ocean, Mint, Ember, Rose, Gold or Snow, for the buttons, the glow,
+  the lyrics and the progress line.
+- **Badge**: Artlyrics Edition, Java Edition or none. **Splash**: about the song, always Minecraft's, or off.
+- **Background**: the panorama, one of the live skies, the song's cover (huge, blurred and slowly drifting) or soft
+  colors (lights in the menu's color drifting through the dark), and how much darker to draw it.
+- **Lyrics**: on or off, small, normal or large, and whether the next line shows underneath.
+- **Details**: note particles, dust, your face, the other-menu link, a clock, the Realms button and the fade in
+  from black, each on or off. **Reset the menu's look** puts everything back.
+
 **Other custom menus.** Artlyrics looks for other mods that bring their own main menu (Toad's Visuals, FancyMenu, and
 any mod that says it replaces the title screen) and for resource packs that change the title screen's logo or
 panorama. They're listed on the Main menu page, and when a new one is added the game asks again which menu to open

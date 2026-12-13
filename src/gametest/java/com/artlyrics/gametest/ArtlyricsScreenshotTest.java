@@ -297,6 +297,34 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 			}
 		});
 		context.takeScreenshot("00b-artlyrics-menu");
+		// Made your own: the logo and buttons to one side, the song's cover or soft colors behind.
+		context.runOnClient(client -> {
+			ArtlyricsConfig c = Artlyrics.get().config();
+			c.menuLayout = ArtlyricsConfig.MenuLayout.LEFT;
+			c.menuButtons = ArtlyricsConfig.MenuButtons.CLEAR;
+			c.menuBackground = ArtlyricsConfig.MenuBackground.COVER;
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("00b2-artlyrics-menu-left-cover");
+		context.runOnClient(client -> {
+			ArtlyricsConfig c = Artlyrics.get().config();
+			c.menuLayout = ArtlyricsConfig.MenuLayout.RIGHT;
+			c.menuButtons = ArtlyricsConfig.MenuButtons.CLASSIC;
+			c.menuBackground = ArtlyricsConfig.MenuBackground.COLORS;
+			c.menuColor = ArtlyricsConfig.MenuColor.OCEAN;
+			c.menuClock = true;
+		});
+		context.waitTicks(5);
+		context.takeScreenshot("00b3-artlyrics-menu-right-colors");
+		context.runOnClient(client -> {
+			ArtlyricsConfig c = Artlyrics.get().config();
+			ArtlyricsConfig d = new ArtlyricsConfig();
+			c.menuLayout = d.menuLayout;
+			c.menuButtons = d.menuButtons;
+			c.menuBackground = d.menuBackground;
+			c.menuColor = d.menuColor;
+			c.menuClock = d.menuClock;
+		});
 		context.runOnClient(client -> com.artlyrics.screen.MainMenus.choose(ArtlyricsConfig.MenuChoice.OTHER, false));
 		context.waitTicks(10);
 		context.runOnClient(client -> {

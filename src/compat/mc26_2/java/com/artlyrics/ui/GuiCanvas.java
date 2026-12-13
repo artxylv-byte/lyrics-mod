@@ -114,6 +114,9 @@ public final class GuiCanvas implements Canvas {
 
 	@Override
 	public void blur() {
+		// Minecraft blurs what's in the layers before the current one: start a new layer so what was just drawn
+		// here (a cover, colors) is blurred too, not only the panorama.
+		graphics.nextStratum();
 		graphics.blurBeforeThisStratum();
 	}
 
