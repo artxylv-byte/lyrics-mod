@@ -139,6 +139,26 @@ public interface UiHost {
 		return "Minecraft";
 	}
 
+	/** The drum kick now, times the strength picked, for the main menu (0 when it doesn't move with the music). */
+	default float beatKick() {
+		return 0f;
+	}
+
+	/** The bass now, times the strength picked, for the main menu (0 when it doesn't move with the music). */
+	default float beatBass() {
+		return 0f;
+	}
+
+	/** The beat as it is now, unscaled and whatever the settings: {kick, bass}, for the meter in the settings. */
+	default float[] beatMeter() {
+		return new float[] {0f, 0f};
+	}
+
+	/** Where the beat comes from now: "heard" (the music itself), "words" (the lyrics) or a problem to show. */
+	default String beatSource() {
+		return "words";
+	}
+
 	/** Whether Mod Menu is installed (the main menu then has a Mods button). */
 	default boolean hasModMenu() {
 		return false;

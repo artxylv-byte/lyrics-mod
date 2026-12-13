@@ -942,7 +942,9 @@ public final class SettingsUi {
 			y = rowSlider(c, "previewOpacity", "artlyrics.option.preview_opacity", y, config.previewOpacity, 0.15f, 0.8f,
 					Math.round(config.previewOpacity * 100) + "%", v -> config.previewOpacity = round(v, 0.05f));
 		}
-		return y;
+		y = section(c, "artlyrics.ui.section.beat", y + 2);
+		y = rowToggle(c, "beatLyrics", "artlyrics.option.beat_lyrics", y, config.beatLyrics, v -> config.beatLyrics = v);
+		return beatRows(c, y);
 	}
 
 	private int pageLook(Canvas c, int y) {
@@ -1288,6 +1290,7 @@ public final class SettingsUi {
 		y = rowSelector(c, "menuButtons", "artlyrics.option.menu_buttons", y, config.menuButtons.ordinal(),
 				labels(buttons, ArtlyricsConfig.MenuButtons::translationKey), i -> config.menuButtons = buttons[i]);
 		y = rowMenuColor(c, y);
+		y = rowToggle(c, "beatMenu", "artlyrics.option.beat_menu", y, config.beatMenu, v -> config.beatMenu = v);
 		ArtlyricsConfig.MenuBadge[] badges = ArtlyricsConfig.MenuBadge.values();
 		y = rowSelector(c, "menuBadge", "artlyrics.option.menu_badge", y, config.menuBadge.ordinal(),
 				labels(badges, ArtlyricsConfig.MenuBadge::translationKey), i -> config.menuBadge = badges[i]);
@@ -1372,6 +1375,38 @@ public final class SettingsUi {
 			y += 18;
 		}
 		return y + 2;
+	}
+
+	/** How strongly things move with the music, whether to hear it, and a live meter of what's felt now. */
+	private int beatRows(Canvas c, int y) {
+		ArtlyricsConfig config = host.config();
+		if (!config.beatLyrics && !config.beatMenu) {
+			return y;
+		}
+		y = rowSlider(c, "beatStrength", "artlyrics.option.beat_strength", y, config.beatStrength, 0.25f, 2f,
+				Math.round(config.beatStrength * 100) + "%", v -> config.beatStrength = round(v, 0.05f));
+		y = rowToggle(c, "beatListen", "artlyrics.option.beat_listen", y, config.beatListen, v -> config.beatListen = v);
+		// What it's feeling now, and where from.
+		String source = host.beatSource();
+		String text = switch (source) {
+			case "heard" -> host.tr("artlyrics.beat.heard");
+			case "words" -> host.tr(config.beatListen ? "artlyrics.beat.words" : "artlyrics.beat.words_only");
+			default -> String.format(Locale.ROOT, host.tr("artlyrics.beat.problem"), source);
+		};
+		float[] meter = host.beatMeter();
+		int mw = 64;
+		int mx = cx + cw - 8 - mw;
+		int my = y + 6;
+		c.text(Draw.ellipsize(c, text, UI, cw - mw - 34), UI, cx + 8, y + 4, Theme.MUTED, false);
+		Draw.roundRect(c, mx, my, mx + mw, my + 4, 2, Theme.CONTROL);
+		int filled = Math.round((mw - 10) * Math.min(1f, meter[1]));
+		if (filled > 0) {
+			Draw.roundRect(c, mx, my, mx + Math.max(4, filled), my + 4, 2, accent);
+		}
+		// A dot that lights up on every hit.
+		float k = Math.min(1f, meter[0]);
+		Draw.circle(c, mx + mw - 3, my + 2, 2.5f + 1.5f * k, Draw.lerpArgb(Theme.CONTROL, 0xFFFFFFFF, k));
+		return y + 18;
 	}
 
 	/** The menu's color: the song's (a little gradient) or one of the fixed ones, as swatches. */

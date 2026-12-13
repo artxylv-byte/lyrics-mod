@@ -127,6 +127,8 @@ public final class ArtlyricsClient implements ClientModInitializer {
 			spotify.setClientId(config.spotifyClientId);
 		}
 		mod.setSpotify(spotify);
+		com.artlyrics.audio.SystemAudio audio = new com.artlyrics.audio.SystemAudio(dataDir);
+		mod.setAudio(audio);
 
 		ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
 			boost.restore(client, config); // left over if the game didn't close properly while boosted
@@ -139,6 +141,7 @@ public final class ArtlyricsClient implements ClientModInitializer {
 			boost.restore(client, config);
 			client.options.save();
 			tracker.close();
+			audio.close();
 			lyrics.close();
 			covers.close();
 			config.save();
@@ -152,6 +155,7 @@ public final class ArtlyricsClient implements ClientModInitializer {
 			mod.updateHoliday();
 			tellAboutUpdate(client, mod);
 			mod.songTick();
+			mod.audioTick(now);
 			watchHurt(client, mod, now);
 			boost.update(client, config, mod.combat(), now);
 			com.artlyrics.render.PvpHud.INSTANCE.poll(client, now);

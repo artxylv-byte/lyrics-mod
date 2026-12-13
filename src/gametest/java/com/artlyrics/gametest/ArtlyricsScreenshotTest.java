@@ -57,8 +57,13 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 				}
 			}));
 
+			// The beat held still, so the shots don't depend on timing; then once right on a drum hit.
+			context.runOnClient(client -> com.artlyrics.render.Beat.fixForTests(new float[] {0f, 0f}));
 			shot(context, "01-starlight", 4200, -14f, c -> c.apply(Look.STARLIGHT));
 			shot(context, "02-starlight-mid-line", 2300, -14f, c -> c.apply(Look.STARLIGHT));
+			context.runOnClient(client -> com.artlyrics.render.Beat.fixForTests(new float[] {1f, 1f}));
+			shot(context, "02b-starlight-on-the-beat", 2300, -14f, c -> c.apply(Look.STARLIGHT));
+			context.runOnClient(client -> com.artlyrics.render.Beat.fixForTests(new float[] {0f, 0f}));
 			shot(context, "03-petal-rise", 9300, -14f, c -> c.apply(Look.PETAL));
 			shot(context, "04-neon-bloom-arc", 13_200, -14f, c -> {
 				c.apply(Look.NEON);
@@ -275,6 +280,7 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 	 */
 	private static void menuShots(ClientGameTestContext context) {
 		context.runOnClient(client -> {
+			com.artlyrics.render.Beat.fixForTests(new float[] {0f, 0f}); // still, so shots don't depend on timing
 			com.artlyrics.screen.MainMenus.enabledInTests = true;
 			com.artlyrics.screen.MainMenus.forgetPick();
 			Artlyrics.get().config().mainMenu = ArtlyricsConfig.MenuChoice.ASK;
@@ -316,6 +322,11 @@ public class ArtlyricsScreenshotTest implements FabricClientGameTest {
 		});
 		context.waitTicks(5);
 		context.takeScreenshot("00b3-artlyrics-menu-right-colors");
+		// Right on a drum hit with heavy bass: the logo bumps, the lights swell and the sides flash.
+		context.runOnClient(client -> com.artlyrics.render.Beat.fixForTests(new float[] {1f, 1f}));
+		context.waitTicks(3);
+		context.takeScreenshot("00b4-artlyrics-menu-on-the-beat");
+		context.runOnClient(client -> com.artlyrics.render.Beat.fixForTests(new float[] {0f, 0f}));
 		context.runOnClient(client -> {
 			ArtlyricsConfig c = Artlyrics.get().config();
 			ArtlyricsConfig d = new ArtlyricsConfig();

@@ -93,6 +93,9 @@ public final class SkyLyricsRenderer {
 	private boolean collectBounds;
 	/** Whether countdown dots were drawn this frame. */
 	private boolean countdownShown;
+	/** This frame's drum kick and bass (see {@link Beat}), times the strength picked; 0 when the lyrics don't move with it. */
+	private float beatKick;
+	private float beatBass;
 
 	private static final class ShownLine {
 		final Lyrics lyrics;
@@ -185,6 +188,9 @@ public final class SkyLyricsRenderer {
 		float margin = 16f * screenPxPerFontPx * 1.3f + 0.04f * Math.max(size[0], size[1]);
 		int[] area = bounds.pixels(size[0], size[1], margin);
 		float glow = config.textEffect == ArtlyricsConfig.TextEffect.GLOW ? config.glowStrength : 0.3f;
+		// The light around the words swells with the bass, but never past the glow slider's top: brighter than that
+		// and the separate rings the shader builds the light from start to show as copies of the words.
+		glow = Math.min(Math.max(glow, 1f), glow * (1f + 0.6f * beatBass + 0.3f * beatKick));
 		float daylight = 1f - SkyTheme.nightAmount(Mc.dayTime(mc.level));
 		double seconds = (System.nanoTime() / 1e9) % 3600.0;
 		float shadow = config.textEffect == ArtlyricsConfig.TextEffect.SHADOW ? 1f : 0f;
@@ -231,6 +237,9 @@ public final class SkyLyricsRenderer {
 		}
 		fight = config.fightMode ? mod.combat().fightAmount(config, now) : 0f;
 		lightEffects = mod.lightEffects(now);
+		float beatStrength = config.beatLyrics ? config.beatStrength * (1f - 0.6f * fight) : 0f;
+		beatKick = Beat.kick() * beatStrength;
+		beatBass = Beat.bass() * beatStrength;
 		if (config.displayMode == ArtlyricsConfig.DisplayMode.SKYWRITING) {
 			followView(camera, dt, config);
 		}
@@ -533,6 +542,15 @@ public final class SkyLyricsRenderer {
 		f.effect = config.textEffect;
 		f.glow = config.glowStrength;
 		f.effectColor = config.effectColor;
+		// The line being sung moves with the music: a little hop and pop on every drum hit, glowing with the bass.
+		float kick = newest ? beatKick : 0f;
+		float bass = newest ? beatBass : 0f;
+		if (kick > 0.005f || bass > 0.005f) {
+			lineScale *= 1f + 0.045f * kick;
+			f.elev += (sky ? 0.22f : 0.12f) * kick;
+			f.glow = Math.min(Math.max(f.glow, 1f), f.glow * (1f + 0.7f * bass));
+		}
+		float wordPop = 1f + 0.08f * kick;
 
 		List<LyricWord> words = line.words();
 		int n = words.size();
@@ -569,8 +587,8 @@ public final class SkyLyricsRenderer {
 				return;
 			}
 			float in = Easing.clamp01((timeMs - words.get(wi).startMs()) * speed / 260f);
-			float scale = 2.2f * (0.85f + 0.15f * Easing.outCubic(in)) * lineScale;
-			int rgb = Palette.lerpRgb(palette.colorAt(n > 1 ? wi / (float) (n - 1) : 0.5f, seconds), palette.accent(), 0.3f);
+			float scale = 2.2f * (0.85f + 0.15f * Easing.outCubic(in)) * lineScale * wordPop;
+			int rgb = beatRgb(Palette.lerpRgb(palette.colorAt(n > 1 ? wi / (float) (n - 1) : 0.5f, seconds), palette.accent(), 0.3f), palette, bass);
 			drawWord(f, box, box.text(), 0f, 0f, 1f, scale, 0f, Easing.outCubic(in) * baseAlpha, rgb);
 			return;
 		}
@@ -585,6 +603,11 @@ public final class SkyLyricsRenderer {
 			boolean sung = timeMs + LEAD_MS >= wordStart;
 			boolean active = !whole && w.isActiveAt(timeMs);
 			float since = (timeMs + LEAD_MS - wordStart) * speed;
+			// The word being sung pops most and takes on the bass's light.
+			float pop = active ? wordPop : 1f;
+			if (active) {
+				base = beatRgb(base, palette, bass);
+			}
 
 			switch (config.animation) {
 				case FADE -> {
@@ -594,14 +617,14 @@ public final class SkyLyricsRenderer {
 					// A long, gentle fade with a tiny settle from below.
 					float in = Easing.clamp01(since / 550f);
 					int rgb = active ? Palette.lerpRgb(base, palette.accent(), 0.25f * (1f - Easing.clamp01(since / 900f))) : base;
-					drawWord(f, box, box.text(), box.xCenter(), box.y(), box.rowHalfWidth(), lineScale,
+					drawWord(f, box, box.text(), box.xCenter(), box.y(), box.rowHalfWidth(), lineScale * pop,
 							(1f - Easing.outCubic(in)) * 2.5f, Easing.inOutSine(in) * baseAlpha, rgb);
 				}
 				case RISE -> {
 					if (!sung) {
 						continue;
 					}
-					drawRisingLetters(f, box, since, w, lineScale, baseAlpha, base, palette, active);
+					drawRisingLetters(f, box, since, w, lineScale * pop, baseAlpha, base, palette, active);
 				}
 				case BLOOM -> {
 					if (!sung) {
@@ -610,7 +633,7 @@ public final class SkyLyricsRenderer {
 					float in = Easing.clamp01(since / 380f);
 					int rgb = Palette.lerpRgb(palette.accent(), base, Easing.clamp01(since / 600f));
 					drawWord(f, box, box.text(), box.xCenter(), box.y(), box.rowHalfWidth(),
-							(0.6f + 0.4f * Easing.outBack(in)) * lineScale, 0f, Easing.outCubic(in) * baseAlpha, rgb);
+							(0.6f + 0.4f * Easing.outBack(in)) * lineScale * pop, 0f, Easing.outCubic(in) * baseAlpha, rgb);
 				}
 				case TYPEWRITER -> {
 					if (!sung) {
@@ -625,7 +648,7 @@ public final class SkyLyricsRenderer {
 						text = Component.literal(box.raw().substring(0, cut)).withStyle(layout.style);
 					}
 					int rgb = active ? Palette.lerpRgb(base, palette.accent(), 0.4f) : base;
-					drawWord(f, box, text, box.xCenter(), box.y(), box.rowHalfWidth(), lineScale, 0f, baseAlpha, rgb);
+					drawWord(f, box, text, box.xCenter(), box.y(), box.rowHalfWidth(), lineScale * pop, 0f, baseAlpha, rgb);
 				}
 				default -> { // SWEEP: a karaoke fill that runs smoothly through each word as it's sung
 					float lineIn = Easing.inOutSine(Easing.clamp01((timeMs + LEAD_MS - line.startMs()) * speed / 400f));
@@ -639,7 +662,7 @@ public final class SkyLyricsRenderer {
 					} else if (fill >= 1f) {
 						drawWord(f, box, box.text(), box.xCenter(), box.y(), box.rowHalfWidth(), lineScale, 0f, lineIn * baseAlpha, sungRgb);
 					} else {
-						drawSweepingWord(f, box, fill, lineScale, lineIn * baseAlpha, unsungRgb, sungRgb);
+						drawSweepingWord(f, box, fill, lineScale * pop, lineIn * baseAlpha, unsungRgb, sungRgb);
 					}
 				}
 			}
@@ -901,6 +924,14 @@ public final class SkyLyricsRenderer {
 			}
 			case NONE -> out.text(text, x, y, argb, false, matrix, seeThrough, 0);
 		}
+	}
+
+	/** {@code rgb} lit up by the bass: towards a light version of the song's accent color. */
+	private static int beatRgb(int rgb, Palette palette, float bass) {
+		if (bass <= 0.005f) {
+			return rgb;
+		}
+		return Palette.lerpRgb(rgb, Palette.lerpRgb(palette.accent(), 0xFFFFFF, 0.35f), 0.35f * Math.min(1f, bass));
 	}
 
 	/** Color of the glow ({@code light}) or the outline / shadow around a word of color {@code rgb}. */

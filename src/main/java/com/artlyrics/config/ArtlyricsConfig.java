@@ -600,6 +600,17 @@ public final class ArtlyricsConfig {
 	public boolean menuRealms = true;
 	/** The fade up from black when the game has just started. */
 	public boolean menuIntro = true;
+	/** The lyrics in the game move with the bass and the beat. */
+	public boolean beatLyrics = true;
+	/** The main menu moves with the bass and the beat. */
+	public boolean beatMenu = true;
+	/** How much they move: 0.25 a little, 1 normal, 2 a lot. */
+	public float beatStrength = 1f;
+	/**
+	 * Hear the computer's sound for the bass and the drums (only measured, never recorded or sent); when off, or
+	 * where it can't be heard, the beat comes from the sung words.
+	 */
+	public boolean beatListen = true;
 	/**
 	 * The other main menus (mods and resource packs) there were when {@link #mainMenu} was last picked, so a new one
 	 * brings the question back. Comma separated ids, e.g. {@code "mod:toadsvisuals,pack:file/Faithful.zip"}.
@@ -760,6 +771,7 @@ public final class ArtlyricsConfig {
 		if (mainMenu == null) mainMenu = d.mainMenu;
 		if (menuBackground == null) menuBackground = d.menuBackground;
 		menuDim = clamp(menuDim, 0f, 0.9f, d.menuDim);
+		beatStrength = clamp(beatStrength, 0.25f, 2f, d.beatStrength);
 		if (menuLayout == null) menuLayout = d.menuLayout;
 		if (menuButtons == null) menuButtons = d.menuButtons;
 		if (menuBadge == null) menuBadge = d.menuBadge;

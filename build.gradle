@@ -89,6 +89,8 @@ test {
     systemProperty 'artlyrics.liveTests', System.getProperty('artlyrics.liveTests', 'false')
     // Opt-in: render the settings UI to build/ui-preview/*.png: ./gradlew test -Dartlyrics.uiPreview=true
     systemProperty 'artlyrics.uiPreview', System.getProperty('artlyrics.uiPreview', 'false')
+    // Opt-in: listen for real while a drum track plays: ./gradlew test -Dartlyrics.audioLive=beat.wav
+    systemProperty 'artlyrics.audioLive', System.getProperty('artlyrics.audioLive', '')
     systemProperty 'java.awt.headless', 'true'
     testLogging { showStandardStreams = true }
 }

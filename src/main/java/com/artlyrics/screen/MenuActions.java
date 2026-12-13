@@ -174,6 +174,13 @@ final class MenuActions implements MainMenuUi.MenuHost {
 
 	@Override
 	public float beat() {
-		return com.artlyrics.render.Beat.pulse();
+		com.artlyrics.config.ArtlyricsConfig config = com.artlyrics.Artlyrics.get().config();
+		return config.beatMenu ? com.artlyrics.render.Beat.kick() * config.beatStrength : 0f;
+	}
+
+	@Override
+	public float bass() {
+		com.artlyrics.config.ArtlyricsConfig config = com.artlyrics.Artlyrics.get().config();
+		return config.beatMenu ? com.artlyrics.render.Beat.bass() * config.beatStrength : 0f;
 	}
 }

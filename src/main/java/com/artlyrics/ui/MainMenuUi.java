@@ -83,8 +83,13 @@ public final class MainMenuUi {
 		default void click() {
 		}
 
-		/** 1 just as a word is sung, fading to 0. */
+		/** 1 as a drum hits (or a word is sung), fading to 0; 0 when the menu doesn't move with the music. */
 		default float beat() {
+			return 0f;
+		}
+
+		/** How strong the music's bass is now, 0 to 1 (0 when the menu doesn't move with the music). */
+		default float bass() {
 			return 0f;
 		}
 	}
@@ -156,6 +161,13 @@ public final class MainMenuUi {
 	private long switchNanos;
 	private long lastWordKey = -1;
 	private long nextAmbientNote;
+	/** This frame's drum kick and bass (see {@link MenuHost#beat()}). */
+	private float kick;
+	private float bass;
+	private float lastKick;
+	private long lastKickNote;
+	/** The dust's own clock, running faster with the bass. */
+	private double dustTime;
 	private int noteSerial;
 
 	private record Hit(String id, int x0, int y0, int x1, int y1, Runnable action, boolean focusable) {
@@ -226,6 +238,8 @@ public final class MainMenuUi {
 			@Override public String versionLine() { return host.versionLine(); }
 			@Override public String playerName() { return host.playerName(); }
 			@Override public String splash() { return ""; }
+			@Override public float beat() { return host.beatKick(); }
+			@Override public float bass() { return host.beatBass(); }
 		};
 	}
 
@@ -281,6 +295,9 @@ public final class MainMenuUi {
 		dt = Math.min(0.1f, (nowNanos - lastNanos) / 1e9f);
 		lastNanos = nowNanos;
 		now = nowNanos;
+		lastKick = kick;
+		kick = Math.max(0f, menu.beat());
+		bass = Math.max(0f, menu.bass());
 		if (mouseX != lastMouseX || mouseY != lastMouseY) {
 			// The mouse moved: it leads again, not the keyboard.
 			if (lastMouseX != Integer.MIN_VALUE) {
@@ -357,8 +374,15 @@ public final class MainMenuUi {
 
 		float logoIn = appear(time, intro ? 0.45f : 0f, intro ? 0.9f : 0.25f);
 		c.setAlpha(alpha * logoIn);
+		// The logo bumps on every drum hit, with its badge and splash.
+		float bump = 1f + 0.04f * Math.min(1.5f, kick);
+		c.push();
+		c.translate(logoX + 128, logoY + 26);
+		c.scale(bump);
+		c.translate(-(logoX + 128), -(logoY + 26));
 		drawLogo(c, config, logoX, logoY - Math.round((1f - logoIn) * 4f));
 		drawSplash(c, config, logoX, logoY, layout == MenuLayout.RIGHT, corners);
+		c.pop();
 		c.setAlpha(alpha);
 
 		drawButtons(c, config, logoX + 128, top, time);
@@ -442,10 +466,18 @@ public final class MainMenuUi {
 		if (choosing || host.track() == null) {
 			return;
 		}
-		// The menu's color breathing up from the bottom edge, brighter on each word.
-		float beat = menu.beat();
+		// The menu's color breathing up from the bottom edge: rising with the bass, brighter on each hit.
 		int accent = accent(config);
-		c.gradientV(0, h - 60, w, h, Draw.withAlpha(accent, 0f), Draw.withAlpha(accent, 0.06f + 0.09f * beat));
+		int glowH = Math.round(60 + 70 * Math.min(1.5f, bass));
+		c.gradientV(0, h - glowH, w, h, Draw.withAlpha(accent, 0f), Draw.withAlpha(accent, Math.min(0.5f, 0.06f + 0.1f * kick + 0.12f * bass)));
+		if (kick > 0.02f) {
+			// Each hit lights the sides for a moment, like speakers.
+			int side = Math.round(w * 0.2f);
+			int edge = Draw.withAlpha(accent, Math.min(0.4f, 0.2f * kick));
+			int none = Draw.withAlpha(accent, 0f);
+			Draw.gradientH(c, 0, 0, side, h, edge, none);
+			Draw.gradientH(c, w - side, 0, w, h, none, edge);
+		}
 	}
 
 	/** The preview's background, drawn at the preview's real place and size. */
@@ -477,7 +509,7 @@ public final class MainMenuUi {
 			return false;
 		}
 		double t = now / 1e9;
-		int size = Math.round(Math.max(w, h) * 1.3f);
+		int size = Math.round(Math.max(w, h) * (1.3f + 0.04f * Math.min(1.5f, bass) + 0.025f * kick));
 		int cx = x + w / 2 + (int) Math.round(Math.sin(t * 0.05) * w * 0.07);
 		int cy = y + h / 2 + (int) Math.round(Math.cos(t * 0.04) * h * 0.07);
 		return c.cover(cover, config.coverAnimate ? now / 1_000_000L : 0L, cx - size / 2, cy - size / 2, size);
@@ -489,13 +521,12 @@ public final class MainMenuUi {
 		int b = accentTo(config);
 		c.gradientV(x, y, x + w, y + h, 0xFF000000 | Palette.lerpRgb(a, 0x05040A, 0.84f), 0xFF000000 | Palette.lerpRgb(b, 0x05040A, 0.9f));
 		double t = now / 1e9;
-		float beat = menu.beat();
 		for (int i = 0; i < 4; i++) {
 			int rgb = i % 2 == 0 ? a : b;
 			float px = x + w * (0.15f + 0.7f * (0.5f + 0.5f * (float) Math.sin(t * (0.05 + 0.017 * i) + i * 1.9)));
 			float py = y + h * (0.2f + 0.6f * (0.5f + 0.5f * (float) Math.cos(t * (0.04 + 0.013 * i) + i * 2.7)));
-			float r = Math.max(w, h) * (0.2f + 0.05f * i);
-			softLight(c, px, py, r, rgb, 0.3f + 0.1f * beat);
+			float r = Math.max(w, h) * (0.2f + 0.05f * i) * (1f + 0.14f * Math.min(1.5f, bass));
+			softLight(c, px, py, r, rgb, 0.3f + 0.12f * kick + 0.08f * bass);
 		}
 	}
 
@@ -529,8 +560,10 @@ public final class MainMenuUi {
 
 	/** Specks of dust floating through the light, one pixel each, a few closer and bigger. */
 	private void drawDust(Canvas c, int w, int h) {
-		double seconds = now / 1e9;
-		float beat = menu.beat();
+		// Its own clock, so the dust can hurry with the bass without jumping.
+		dustTime += dt * (1f + 1.4f * Math.min(1.5f, bass));
+		double seconds = dustTime + 1000;
+		float beat = kick;
 		for (int i = 0; i < 38; i++) {
 			float r1 = hash(i, 11);
 			float r2 = hash(i, 12);
@@ -553,6 +586,13 @@ public final class MainMenuUi {
 
 	private void drawNotes(Canvas c, int w, int h) {
 		NowPlaying track = host.track();
+		// A strong drum hit throws a note up from the glow along the bottom.
+		if (kick > 0.55f && kick > lastKick + 0.2f && now - lastKickNote > 220_000_000L) {
+			lastKickNote = now;
+			int seed = ++noteSerial;
+			float r = hash(seed, 9);
+			spawnNote(w * (0.06f + 0.88f * r), h - 8 - 12 * hash(seed, 10), r, 46f + 30f * Math.min(1f, kick));
+		}
 		// While music plays without words to follow, notes still rise now and then.
 		if (track != null && track.playing() && (item == null || !item.live) && now >= nextAmbientNote) {
 			int seed = ++noteSerial;
@@ -1102,7 +1142,7 @@ public final class MainMenuUi {
 			// The new one comes up from the next line's place (when it was the next line), growing.
 			boolean fromNext = oldItem != null && !item.pause && nextLine(lines, oldItem) == item.line;
 			float iy = fromNext ? nextY + (slotY - nextY) * p : slotY + (1f - p) * 6f;
-			float is = fromNext ? 1f + (scale - 1f) * p : scale;
+			float is = (fromNext ? 1f + (scale - 1f) * p : scale) * (1f + 0.05f * Math.min(1.5f, kick));
 			float ia = fromNext ? 0.5f + 0.5f * p : p;
 			drawItem(c, config, lines, item, t, font, accent, cx, iy, is, ia, maxW, maxRows, slotH, true);
 			if (showNext) {
@@ -1187,7 +1227,7 @@ public final class MainMenuUi {
 
 	/** The pause between lines: three dots filling up as the next line nears, breathing. */
 	private void drawPause(Canvas c, float progress, float cx, float cy, float scale, int accent) {
-		float breathe = 1f + 0.12f * (float) Math.sin(now / 1e9 * 3.2) + 0.15f * menu.beat();
+		float breathe = 1f + 0.12f * (float) Math.sin(now / 1e9 * 3.2) + 0.15f * kick;
 		float end = progress > 0.93f ? 1f - (progress - 0.93f) / 0.07f : 1f;
 		float r = 2.2f * scale * breathe * (0.6f + 0.4f * end);
 		float gap = 8f * scale;
@@ -1241,7 +1281,8 @@ public final class MainMenuUi {
 		float top = y + Math.max(0f, (maxRows * 10 * scale - blockH) / 2f);
 		int active = live ? line.wordIndexAt(t) : -1;
 		int dim = 0x80FFFFFF;
-		int glint = 0xFF000000 | Palette.lerpRgb(0xFFFFFF, accent & 0xFFFFFF, 0.45f);
+		// The word being sung takes on more of the menu's color as the bass swells.
+		int glint = 0xFF000000 | Palette.lerpRgb(0xFFFFFF, accent & 0xFFFFFF, Math.min(0.8f, 0.45f + 0.3f * bass));
 		for (int r = 0; r < rows; r++) {
 			int from = r == 0 ? 0 : split;
 			int to = r == 0 ? split : n;
@@ -1341,6 +1382,12 @@ public final class MainMenuUi {
 		if (track.durationMs() > 0) {
 			int filled = x0 + Math.round(w * Math.min(1f, pos / (float) track.durationMs()));
 			Draw.gradientH(c, x0, y, Math.max(x0 + 1, filled), y + 1, 0xE0000000 | accentFrom(config), 0xE0000000 | accentTo(config));
+			if (bass > 0.05f) {
+				// A soft light along it with the bass.
+				float a = Math.min(0.45f, 0.35f * bass);
+				Draw.gradientH(c, x0, y - 1, Math.max(x0 + 1, filled), y, Draw.withAlpha(accentFrom(config), a * 0.6f), Draw.withAlpha(accentTo(config), a));
+				Draw.gradientH(c, x0, y + 1, Math.max(x0 + 1, filled), y + 2, Draw.withAlpha(accentFrom(config), a * 0.6f), Draw.withAlpha(accentTo(config), a));
+			}
 			c.fill(filled, y - 1, filled + 1, y + 2, 0xFFFFFFFF);
 		}
 		if (hv > 0.02f) {

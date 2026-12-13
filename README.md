@@ -94,6 +94,24 @@ any mod that says it replaces the title screen) and for resource packs that chan
 panorama. They're listed on the Main menu page, and when a new one is added the game asks again which menu to open
 with, even if you told it to remember your choice.
 
+## Bass and beats
+
+The lyrics in the sky and the main menu move with the music:
+
+- **In the sky**: on every drum hit the line being sung bumps up and grows a little and the word being sung pops; the
+  glow around the words swells with the bass and the sung word takes on more of the palette's color.
+- **In the main menu**: the logo bumps on each hit, the sides of the screen flash, the lights and the cover behind
+  swell with the bass, the dust drifts faster, notes fly up on the beat and the progress line glows.
+
+To feel the beat, Artlyrics listens to what your computer is playing, on **Windows** and **Linux** (PulseAudio or
+PipeWire). It only measures how loud the bass is, a hundred times a second: the sound is never recorded, saved or
+sent anywhere, and it only listens while a song is playing. Where it can't hear the music (macOS doesn't let apps
+hear other apps' sound, or **Hear the music** is off) the beat follows the sung words instead.
+
+On the Lyrics page, under **Bass and beats**: **Move with the music** for the sky, **Beat strength** (a quarter
+to double), **Hear the music**, and a live meter showing what it hears. The main menu has its own **Move with the
+music** on the Main menu page.
+
 ## Performance
 
 The animated skies and the skywriting are drawn by the graphics card and only where they can be seen: nothing is
@@ -331,6 +349,9 @@ Settings are saved in `config/artlyrics.json`, per-song timing in `config/artlyr
 - **Lyrics are early or late**: press `[` / `]` to fix this song, or adjust **Sync offset** for all songs. Some
   browsers report the playback position coarsely.
 - **Nothing is detected on Linux**: check that `playerctl metadata` works in a terminal.
+- **The beat follows the words even though music is playing**: on Linux, check that `parec` (PulseAudio) or
+  `pw-record` (PipeWire) is installed. On Windows, Artlyrics listens through PowerShell, which some locked-down PCs
+  block.
 
 ## Building
 

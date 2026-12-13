@@ -182,6 +182,7 @@ class SettingsUiPreviewTest {
 			public String playerName() { return "Steve"; }
 			public String splash() { return "Also try Terraria!"; }
 			public float beat() { return 0.4f; }
+			public float bass() { return 0.6f; }
 		};
 	}
 
@@ -238,6 +239,7 @@ class SettingsUiPreviewTest {
 		}
 		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 0, "page-main-menu", W, H);
 		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 0, "page-main-menu-427", 427, 240);
+		render(new FakeHost(), SettingsUi.Page.LYRICS, 2000, "page-lyrics-beat", W, H);
 		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 260, "page-main-menu-2", W, H);
 		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 560, "page-main-menu-3", W, H);
 		FakeHost tuned = new FakeHost();
@@ -245,6 +247,44 @@ class SettingsUiPreviewTest {
 		tuned.config.menuButtons = com.artlyrics.config.ArtlyricsConfig.MenuButtons.CLEAR;
 		tuned.config.menuBackground = com.artlyrics.config.ArtlyricsConfig.MenuBackground.COVER;
 		render(tuned, SettingsUi.Page.MAIN_MENU, 0, "page-main-menu-tuned", W, H);
+	}
+
+	/** Frames of the menu moving with a 120 BPM beat, for an animation: build/ui-preview/beat/frame-NN.png. */
+	@Test
+	void renderMenuOnTheBeat() throws Exception {
+		MainMenuUi.skipIntro();
+		MenuSource toads = new MenuSource(MenuSource.Kind.MOD, "mod:toadsvisuals", "Toad's Visuals", "3.0.0", null);
+		FakeHost host = new FakeHost();
+		host.config.menuBackground = com.artlyrics.config.ArtlyricsConfig.MenuBackground.COLORS;
+		host.config.menuColor = com.artlyrics.config.ArtlyricsConfig.MenuColor.AMETHYST;
+		long t0 = 1_000_000_000L;
+		long[] clock = {t0};
+		MainMenuUi.MenuHost base = previewMenu(java.util.List.of(toads));
+		// A kick every half second, the bass swelling with it.
+		java.util.function.DoubleUnaryOperator sinceBeat = t -> ((t - 0.25) % 0.5 + 0.5) % 0.5;
+		MainMenuUi.MenuHost beating = (MainMenuUi.MenuHost) java.lang.reflect.Proxy.newProxyInstance(
+				MainMenuUi.MenuHost.class.getClassLoader(), new Class<?>[] {MainMenuUi.MenuHost.class}, (proxy, method, args) -> {
+					double t = (clock[0] - t0) / 1e9;
+					return switch (method.getName()) {
+						case "beat" -> (float) Math.exp(-sinceBeat.applyAsDouble(t) / 0.16);
+						case "bass" -> (float) (0.2 + 0.7 * Math.exp(-sinceBeat.applyAsDouble(t) / 0.25));
+						default -> method.invoke(base, args);
+					};
+				});
+		MainMenuUi ui = new MainMenuUi(host, beating, false, java.util.List.of());
+		Path dir = OUT.resolve("beat");
+		java.nio.file.Files.createDirectories(dir);
+		// Settle in for a second, then keep 2 seconds at 30 frames a second.
+		for (int i = 0; i < 90; i++) {
+			clock[0] = t0 + i * 33_333_333L;
+			host.timeMs = 6_000 + (clock[0] - t0) / 1_000_000L;
+			boolean save = i >= 30;
+			JavaCanvas canvas = new JavaCanvas(640, 360, save ? 2 : 1);
+			ui.render(canvas, -1, -1, clock[0]);
+			if (save) {
+				canvas.save(dir.resolve(String.format(java.util.Locale.ROOT, "frame-%02d.png", i - 30)));
+			}
+		}
 	}
 
 	/** The menu's looks: layouts, button styles, backgrounds and colors. */
@@ -560,7 +600,7 @@ class SettingsUiPreviewTest {
 
 		@Override
 		public String version() {
-			return "1.17.0";
+			return "1.18.0";
 		}
 
 		@Override
@@ -576,6 +616,26 @@ class SettingsUiPreviewTest {
 		@Override
 		public boolean hasModMenu() {
 			return true;
+		}
+
+		@Override
+		public float beatKick() {
+			return 0.7f;
+		}
+
+		@Override
+		public float beatBass() {
+			return 0.6f;
+		}
+
+		@Override
+		public float[] beatMeter() {
+			return new float[] {0.7f, 0.6f};
+		}
+
+		@Override
+		public String beatSource() {
+			return "heard";
 		}
 
 		@Override

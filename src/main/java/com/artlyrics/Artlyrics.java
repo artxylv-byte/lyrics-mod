@@ -38,6 +38,7 @@ public final class Artlyrics {
 	private final com.artlyrics.pvp.Combat combat = new com.artlyrics.pvp.Combat();
 	private Updater updater;
 	private SpotifyAccount spotify;
+	private com.artlyrics.audio.SystemAudio audio;
 	private String lastSongKey;
 	private final String version;
 	/** Bumped whenever settings change, so cached text layouts get rebuilt. */
@@ -76,6 +77,29 @@ public final class Artlyrics {
 
 	void setUpdater(Updater updater) {
 		this.updater = updater;
+	}
+
+	/** Hears the computer's sound for the bass and the beat (null in tests). */
+	public @Nullable com.artlyrics.audio.SystemAudio audio() {
+		return audio;
+	}
+
+	void setAudio(com.artlyrics.audio.SystemAudio audio) {
+		this.audio = audio;
+	}
+
+	/** Every tick: listens for the beat while a song plays and something is set to move with it. */
+	void audioTick(long now) {
+		if (audio == null) {
+			return;
+		}
+		boolean on = config.beatListen && (config.beatLyrics || config.beatMenu);
+		if (!on) {
+			audio.turnedOff();
+			return;
+		}
+		com.artlyrics.nowplaying.NowPlaying track = tracker.track();
+		audio.update(track != null && track.playing() && !tracker.isDemoActive(), now);
 	}
 
 	public @Nullable SpotifyAccount spotify() {
@@ -224,6 +248,30 @@ public final class Artlyrics {
 			@Override
 			public String versionLine() {
 				return Mc.versionLine(Minecraft.getInstance());
+			}
+
+			@Override
+			public float beatKick() {
+				return config.beatMenu ? com.artlyrics.render.Beat.kick() * config.beatStrength : 0f;
+			}
+
+			@Override
+			public float beatBass() {
+				return config.beatMenu ? com.artlyrics.render.Beat.bass() * config.beatStrength : 0f;
+			}
+
+			@Override
+			public float[] beatMeter() {
+				return new float[] {com.artlyrics.render.Beat.kick(), com.artlyrics.render.Beat.bass()};
+			}
+
+			@Override
+			public String beatSource() {
+				if (com.artlyrics.render.Beat.hearing()) {
+					return "heard";
+				}
+				String problem = audio == null ? null : audio.problem();
+				return config.beatListen && problem != null ? problem : "words";
 			}
 
 			@Override
