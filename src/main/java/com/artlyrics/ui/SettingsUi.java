@@ -444,8 +444,13 @@ public final class SettingsUi {
 		if (tooltip == null || tooltip.isBlank()) {
 			return;
 		}
-		int w = c.textWidth(tooltip, UI) + 10;
-		int h = 14;
+		List<String> lines = Draw.wrap(c, tooltip, UI, Math.max(80, Math.min(c.width() - 30, 280)));
+		int tw = 0;
+		for (String line : lines) {
+			tw = Math.max(tw, c.textWidth(line, UI));
+		}
+		int w = tw + 10;
+		int h = 14 + (lines.size() - 1) * 11;
 		int x = Math.min(c.width() - w - 4, mouseX + 8);
 		int y = mouseY + 14;
 		if (y + h > c.height() - 4) {
@@ -453,7 +458,9 @@ public final class SettingsUi {
 		}
 		Draw.roundRect(c, x, y, x + w, y + h, 4, 0xF0000000 | (Theme.CARD & 0xFFFFFF));
 		Draw.roundOutline(c, x, y, x + w, y + h, 4, Draw.withAlpha(Theme.HIGHLIGHT, 0.15f));
-		c.text(tooltip, UI, x + 5, y + 3, Theme.TEXT, false);
+		for (int i = 0; i < lines.size(); i++) {
+			c.text(lines.get(i), UI, x + 5, y + 3 + i * 11, Theme.TEXT, false);
+		}
 	}
 
 	// ---- Layout editor ----
@@ -686,7 +693,7 @@ public final class SettingsUi {
 		List<Page> pages = pagesIn(page.tab);
 		int navTop = py + BAR_H + 8;
 		// Fit every page: rows get a little tighter when there are many.
-		int step = Math.max(14, Math.min(NAV_H + 2, (py + ph - 30 - navTop) / pages.size()));
+		int step = Math.max(14, Math.min(NAV_H + 2, (py + ph - (compact ? 30 : 42) - navTop) / pages.size()));
 		int itemH = step - 2;
 		int selectedIndex = pages.indexOf(page);
 		float targetY = navTop + selectedIndex * step;
@@ -715,6 +722,13 @@ public final class SettingsUi {
 			String version = host.version();
 			int plus = version.indexOf('+');
 			String shown = "v" + (plus > 0 ? version.substring(0, plus) : version);
+			// Who Artlyrics belongs to, with the whole notice when pointed at.
+			String owner = host.tr("artlyrics.copyright.owner");
+			boolean onOwner = inside(px + 10, py + ph - 28, px + 14 + c.textWidth(owner, null), py + ph - 17);
+			c.text(owner, null, px + 12, py + ph - 26, onOwner ? Theme.MUTED : Theme.FAINT, false);
+			if (onOwner) {
+				tooltip = host.tr("artlyrics.copyright.notice");
+			}
 			c.text(shown, null, px + 12, py + ph - 14, Theme.FAINT, false);
 			Updater updater = host.updater();
 			if (updater != null && updater.latest() != null

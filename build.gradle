@@ -65,6 +65,13 @@ processResources {
     }
 }
 
+// The copyright notice goes into the jar too.
+jar {
+    from(file("${rootDir}/LICENSE")) {
+        rename { "LICENSE_artlyrics.txt" }
+    }
+}
+
 tasks.withType(JavaCompile).configureEach {
     it.options.release = 21
     it.options.encoding = 'UTF-8'

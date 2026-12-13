@@ -134,6 +134,8 @@ public final class MainMenuUi {
 	private int lastMouseX = Integer.MIN_VALUE;
 	private int lastMouseY = Integer.MIN_VALUE;
 	private @Nullable String tooltip;
+	/** How wide the lyrics may get, so they keep clear of the copyright line in the bottom left corner. */
+	private int lyricsMaxW = 400;
 	private @Nullable String baseSplash;
 	private boolean splashes = true;
 	private String splashText = "";
@@ -630,9 +632,31 @@ public final class MainMenuUi {
 			c.fill(cx, h - 1, cx + cw, h, 0xFFFFFFFF);
 		}
 		hits.add(new Hit("credits", cx, h - 10, w, h, menu::credits, false));
-		String ours = "Artlyrics " + shortVersion();
-		if (2 + c.textWidth(ours, null) + 8 < (w - Math.min(w - 40, 400)) / 2 || h >= 330) {
-			c.text(ours, null, 2, h - 20, 0xFF9A9A9A, true);
+		drawClaim(c, w, h);
+	}
+
+	/**
+	 * Above the version line: Artlyrics' own copyright ("Artlyrics 1.16.1 · © 2026 ArtxyLV", or just the owner when
+	 * the screen is narrow). Pointing at it shows the whole notice. Mojang's line in the other corner stays as it is.
+	 */
+	private void drawClaim(Canvas c, int w, int h) {
+		String owner = host.tr("artlyrics.copyright.owner");
+		String full = "Artlyrics " + shortVersion() + " \u00b7 " + owner;
+		String claim = full;
+		lyricsMaxW = 400;
+		if (h < 330) {
+			// Here the lyrics reach down beside it: keep them clear of the corner.
+			if (w - 2 * (c.textWidth(full, null) + 8) < 300) {
+				claim = owner;
+			}
+			lyricsMaxW = w - 2 * (c.textWidth(claim, null) + 8);
+		}
+		int cw = c.textWidth(claim, null);
+		boolean on = inside(0, h - 21, cw + 4, h - 11);
+		float hv = smooth("claim", on ? 1f : 0f, 16f);
+		c.text(claim, null, 2, h - 20, Draw.lerpArgb(0xFF9A9A9A, 0xFFFFFFFF, hv), true);
+		if (on) {
+			tooltip = host.tr("artlyrics.copyright.notice");
 		}
 	}
 
@@ -647,7 +671,7 @@ public final class MainMenuUi {
 	private void drawLyrics(Canvas c, ArtlyricsConfig config, int w, int top, int bottom) {
 		int room = bottom - top;
 		int cx = w / 2;
-		int maxW = Math.min(w - 40, 400);
+		int maxW = Math.min(Math.min(w - 40, 400), lyricsMaxW);
 		NowPlaying track = host.track();
 		if (track == null) {
 			item = null;
@@ -1205,17 +1229,30 @@ public final class MainMenuUi {
 		if (tooltip == null) {
 			return;
 		}
-		int tw = c.textWidth(tooltip, null);
+		// Minecraft's tooltip: dark purple-black with a purple edge; long ones wrap.
+		List<String> lines = Draw.wrap(c, tooltip, null, Math.max(80, Math.min(w - 20, 260)));
+		int tw = 0;
+		for (String line : lines) {
+			tw = Math.max(tw, c.textWidth(line, null));
+		}
+		int th = lines.size() * 10 - 2;
 		int x = Math.max(4, Math.min(w - tw - 6, mouseX + 12));
-		int y = Math.max(4, Math.min(h - 14, mouseY - 12));
-		c.fill(x - 3, y - 4, x + tw + 3, y + 12, 0xF0100010);
-		c.fill(x - 4, y - 3, x - 3, y + 11, 0xF0100010);
-		c.fill(x + tw + 3, y - 3, x + tw + 4, y + 11, 0xF0100010);
-		c.gradientV(x - 3, y - 3, x - 2, y + 11, 0x505000FF, 0x5028007F);
-		c.gradientV(x + tw + 2, y - 3, x + tw + 3, y + 11, 0x505000FF, 0x5028007F);
+		int y = mouseY - 12;
+		if (y + th + 6 > h) {
+			// No room below: above the pointer instead, so it doesn't cover what's being pointed at.
+			y = mouseY - th - 12;
+		}
+		y = Math.max(4, Math.min(h - th - 6, y));
+		c.fill(x - 3, y - 4, x + tw + 3, y + th + 4, 0xF0100010);
+		c.fill(x - 4, y - 3, x - 3, y + th + 3, 0xF0100010);
+		c.fill(x + tw + 3, y - 3, x + tw + 4, y + th + 3, 0xF0100010);
+		c.gradientV(x - 3, y - 3, x - 2, y + th + 3, 0x505000FF, 0x5028007F);
+		c.gradientV(x + tw + 2, y - 3, x + tw + 3, y + th + 3, 0x505000FF, 0x5028007F);
 		c.fill(x - 3, y - 3, x + tw + 3, y - 2, 0x505000FF);
-		c.fill(x - 3, y + 10, x + tw + 3, y + 11, 0x5028007F);
-		c.text(tooltip, null, x, y, 0xFFFFFFFF, true);
+		c.fill(x - 3, y + th + 2, x + tw + 3, y + th + 3, 0x5028007F);
+		for (int i = 0; i < lines.size(); i++) {
+			c.text(lines.get(i), null, x, y + i * 10, 0xFFFFFFFF, true);
+		}
 	}
 
 	private boolean inside(int x0, int y0, int x1, int y1) {

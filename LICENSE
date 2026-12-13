@@ -1,0 +1,32 @@
+Artlyrics
+Copyright (c) 2026 ArtxyLV. All rights reserved.
+
+Artlyrics is owned by ArtxyLV and Artlyrics. This covers everything made for
+Artlyrics, including:
+
+  - the Artlyrics main menu and its menu chooser
+  - the Artlyrics user interface: the settings screens, song cards, pop-ups,
+    HUDs, the layout editor and their designs
+  - the skies, sky shaders, skywriting and lyric effects
+  - the "Artlyrics Edition" badge, the Artlyrics icon and other artwork
+  - the demo song, its lyrics and its cover
+  - the source code, names and texts of Artlyrics
+
+No part of Artlyrics may be copied, changed, re-uploaded or distributed
+without permission from ArtxyLV.
+
+What is not owned by ArtxyLV or Artlyrics:
+
+  - Minecraft. Minecraft and everything from it, including its name, logo,
+    panorama, textures, button and icon sprites, sounds, splash texts, fonts
+    and the "Copyright Mojang AB" line, belong to Mojang AB and Microsoft.
+    Artlyrics does not include these files; it shows them from your own copy
+    of the game.
+  - The bundled fonts, which belong to their designers and are used under the
+    SIL Open Font License 1.1 (see assets/artlyrics/licenses/ in the mod).
+  - Song lyrics, titles and album art, which belong to their artists and
+    rights holders.
+  - Fabric, Fabric API and Mod Menu, which belong to their authors.
+
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG
+OR MICROSOFT.

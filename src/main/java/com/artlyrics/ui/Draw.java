@@ -124,6 +124,30 @@ public final class Draw {
 		return text.substring(0, end).stripTrailing() + dots;
 	}
 
+	/** Breaks {@code text} into lines no wider than {@code maxWidth}, at its line breaks and between words. */
+	public static java.util.List<String> wrap(Canvas c, String text, TextFont font, int maxWidth) {
+		java.util.List<String> out = new java.util.ArrayList<>();
+		for (String paragraph : text.split("\n", -1)) {
+			StringBuilder line = new StringBuilder();
+			for (String word : paragraph.split(" ")) {
+				if (word.isEmpty()) {
+					continue;
+				}
+				String tried = line.isEmpty() ? word : line + " " + word;
+				if (!line.isEmpty() && c.textWidth(tried, font) > maxWidth) {
+					out.add(line.toString());
+					line.setLength(0);
+					line.append(word);
+				} else {
+					line.setLength(0);
+					line.append(tried);
+				}
+			}
+			out.add(line.toString());
+		}
+		return out;
+	}
+
 	public static int lerpArgb(int a, int b, float t) {
 		int alpha = Math.round(((a >>> 24) & 0xFF) + (((b >>> 24) & 0xFF) - ((a >>> 24) & 0xFF)) * Math.max(0, Math.min(1, t)));
 		return (alpha << 24) | Palette.lerpRgb(a & 0xFFFFFF, b & 0xFFFFFF, t);

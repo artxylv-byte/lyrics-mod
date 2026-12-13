@@ -557,5 +557,7 @@
   "artlyrics.menu.splash.title": "♪ %s ♪",
   "artlyrics.menu.splash.also_try": "Also try %s!",
   "artlyrics.menu.splash.more": "Now with more %s!",
-  "artlyrics.menu.splash.bang": "%s!"
+  "artlyrics.menu.splash.bang": "%s!",
+  "artlyrics.copyright.owner": "© 2026 ArtxyLV",
+  "artlyrics.copyright.notice": "Artlyrics © 2026 ArtxyLV. All rights reserved.\nThe Artlyrics menu, interface, skies and artwork are owned by ArtxyLV and Artlyrics.\nMinecraft and its name, logo, panorama, sounds and textures belong to Mojang.\nFonts, lyrics and album art belong to their owners.\nNot an official Minecraft product. Not approved by or associated with Mojang or Microsoft."
 }

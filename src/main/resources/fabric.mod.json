@@ -4,7 +4,8 @@
   "version": "${version}",
   "name": "Artlyrics",
   "description": "Live, synced lyrics for the song you're listening to, written across the Minecraft sky.",
-  "authors": ["artxylv-byte"],
+  "authors": ["ArtxyLV"],
+  "license": "All-Rights-Reserved",
   "contact": {
     "sources": "https://github.com/artxylv-byte/lyrics-mod",
     "issues": "https://github.com/artxylv-byte/lyrics-mod/issues"

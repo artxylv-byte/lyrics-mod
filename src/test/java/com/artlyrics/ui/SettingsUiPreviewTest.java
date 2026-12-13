@@ -230,6 +230,12 @@ class SettingsUiPreviewTest {
 		FakeHost pause = new FakeHost();
 		playMenu(pause, new MainMenuUi(pause, previewMenu(java.util.List.of(toads)), false, java.util.List.of()),
 				640, 360, -1, -1, 33_000, 1.6f, OUT.resolve("main-menu-pause.png"));
+		// Pointing at the copyright line in the bottom left: the whole notice.
+		for (int[] size : new int[][] {{640, 360}, {427, 240}}) {
+			FakeHost owner = new FakeHost();
+			playMenu(owner, new MainMenuUi(owner, previewMenu(java.util.List.of(toads)), false, java.util.List.of()),
+					size[0], size[1], 14, size[1] - 16, 6_200, 0.8f, OUT.resolve("main-menu-copyright-" + size[0] + ".png"));
+		}
 		render(new FakeHost(), SettingsUi.Page.MAIN_MENU, 0, "page-main-menu", W, H);
 	}
 
@@ -495,7 +501,7 @@ class SettingsUiPreviewTest {
 
 		@Override
 		public String version() {
-			return "1.16.0";
+			return "1.16.1";
 		}
 
 		@Override

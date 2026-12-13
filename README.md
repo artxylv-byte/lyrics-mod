@@ -371,3 +371,18 @@ Great Vibes (Fancy), Patrick Hand (Handwritten), Poiret One (Deco), Sniglet (Bub
 (Typewriter), Comfortaa (Rounded), Pacifico (Brush), Lobster (Retro), Press Start 2P (Arcade), Bebas Neue
 (Poster), Cinzel (Classic), Playfair Display (Elegant) and Caveat (Notes), from
 [Google Fonts](https://github.com/google/fonts).
+
+## Copyright
+
+Artlyrics © 2026 ArtxyLV. All rights reserved. Artlyrics is owned by ArtxyLV and Artlyrics: its main menu and menu
+chooser, its user interface (settings, song cards, pop-ups, HUDs, layout editor), its skies and lyric effects, the
+"Artlyrics Edition" badge, the icon and other artwork, the demo song, and the code. Don't copy, change, re-upload or
+share it without permission. The full notice is in [LICENSE](LICENSE) and inside the jar (`LICENSE_artlyrics.txt`);
+in the game, point at "© 2026 ArtxyLV" in the bottom left of the main menu or of the settings.
+
+Minecraft stays Mojang's: its name, logo, panorama, textures, sprites, sounds and splash texts belong to Mojang AB
+and Microsoft, and Artlyrics doesn't include them; it shows them from your own copy of the game, and the main menu
+keeps Minecraft's own "Copyright Mojang AB" line. The fonts belong to their designers (above), and song lyrics and
+album art belong to their owners.
+
+NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
